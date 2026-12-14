@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS public.community_posts (
   title text NOT NULL,
   content text NOT NULL,
   tag text NOT NULL DEFAULT 'সাধারণ',
+  image_url text,
   likes integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -52,6 +53,11 @@ CREATE POLICY "Authenticated users can update likes on posts"
   TO authenticated
   USING (true);
 
+CREATE POLICY "Authors can delete own posts"
+  ON public.community_posts FOR DELETE
+  TO authenticated
+  USING (auth.uid() = user_id);
+
 -- Policies for community_replies
 CREATE POLICY "Anyone can read community replies"
   ON public.community_replies FOR SELECT
@@ -61,6 +67,16 @@ CREATE POLICY "Authenticated users can create community replies"
   ON public.community_replies FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = user_id OR user_id IS NULL);
+
+CREATE POLICY "Authors can update own replies"
+  ON public.community_replies FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = user_id);
+
+CREATE POLICY "Authors can delete own replies"
+  ON public.community_replies FOR DELETE
+  TO authenticated
+  USING (auth.uid() = user_id);
 
 -- Policies for crop_reminders (strictly per-user)
 CREATE POLICY "Users can view own reminders"

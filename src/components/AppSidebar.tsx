@@ -64,9 +64,13 @@ const getQuickItems = (t: (key: string) => string) => [
 ]
 
 const adminItems = [
+  { title: "Admin Portal", url: "/admin", icon: LayoutDashboard },
+  { title: "Users & Moderators", url: "/admin/users", icon: Users },
+  { title: "Site Analytics", url: "/admin/analytics", icon: BarChart2 },
   { title: "Quiz Admin", url: "/admin/quizzes", icon: Brain },
   { title: "Course Admin", url: "/admin/courses", icon: Settings },
   { title: "Story Admin", url: "/admin/stories", icon: BookMarked },
+  { title: "Community Admin", url: "/admin/community", icon: Users },
   { title: "System Health", url: "/admin/health", icon: Activity },
 ]
 

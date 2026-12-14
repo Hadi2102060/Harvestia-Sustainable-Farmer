@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router-dom";
 import React, { Suspense, lazy } from 'react';
 import { Layout } from "./components/Layout";
+import { AdminLayout } from "./components/AdminLayout";
 import { AudioProvider } from "./contexts/AudioContext";
 import { PageSkeleton } from "./components/PageSkeleton";
 const Index = lazy(() => import('./pages/Index'));
@@ -33,6 +34,10 @@ const Privacy = lazy(() => import('./pages/Privacy'));
 const Contact = lazy(() => import('./pages/Contact'));
 const VerifyCertificate = lazy(() => import('./pages/VerifyCertificate'));
 const AdminHealth = lazy(() => import('./pages/admin/AdminHealth'));
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const CommunityAdmin = lazy(() => import('./pages/admin/CommunityAdmin'));
+const UsersAdmin = lazy(() => import('./pages/admin/UsersAdmin'));
+const AnalyticsAdmin = lazy(() => import('./pages/admin/AnalyticsAdmin'));
 const DiseaseScanner = lazy(() => import('./pages/DiseaseScanner'));
 const CommunityForum = lazy(() => import('./pages/CommunityForum'));
 const CropCalendar = lazy(() => import('./pages/CropCalendar'));
@@ -93,12 +98,19 @@ function AppContent() {
           <Route path="about" element={<About />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="contact" element={<Contact />} />
-          <Route path="admin/quizzes" element={<QuizAdmin />} />
-          <Route path="admin/courses" element={<CourseAdmin />} />
-          <Route path="admin/stories" element={<StoryAdmin />} />
-          <Route path="admin/health" element={<AdminHealth />} />
-
           <Route path="*" element={<NotFound />} />
+        </Route>
+
+        {/* Dedicated Full-Width Admin Portal */}
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="quizzes" element={<QuizAdmin />} />
+          <Route path="courses" element={<CourseAdmin />} />
+          <Route path="stories" element={<StoryAdmin />} />
+          <Route path="community" element={<CommunityAdmin />} />
+          <Route path="users" element={<UsersAdmin />} />
+          <Route path="analytics" element={<AnalyticsAdmin />} />
+          <Route path="health" element={<AdminHealth />} />
         </Route>
       </Routes>
     </BrowserRouter>
