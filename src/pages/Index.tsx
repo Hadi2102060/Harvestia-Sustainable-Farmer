@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 import WeatherNow from '@/components/WeatherNow'
 import AICropAdvisor from '@/components/AICropAdvisor'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ScanSearch, CalendarDays, CloudSun } from 'lucide-react'
 import SoilMoistureNow from '@/components/SoilMoistureNow'
@@ -43,7 +43,6 @@ import { useDashboardStats } from '@/hooks/useDashboardStats'
 import SimulationPromo from '@/components/SimulationPromo'
 
 const Index = () => {
-  const [selectedModule, setSelectedModule] = useState<string | null>(null);
   const { last, series, coords } = useLocalWeather()
   const { achievementsCount, fieldsMonitored, waterEfficiency, sustainabilityScore, conditionsScore, farmHealth } = useDashboardStats()
   const { courseProgress, storyProgress } = useUserProgress()
@@ -53,7 +52,33 @@ const Index = () => {
   
   // Refs for quick action smooth scroll
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const weatherRef = useRef<HTMLDivElement | null>(null)
+
+  const handleModuleClick = (moduleId: string) => {
+    switch (moduleId) {
+      case 'crops':
+        navigate('/disease-scanner');
+        break;
+      case 'irrigation':
+        navigate('/simulation');
+        break;
+      case 'livestock':
+        navigate('/livestock-grazing');
+        break;
+      case 'analytics':
+        analyticsRef.current?.scrollIntoView({ behavior: 'smooth' });
+        break;
+      case 'mapping':
+        navigate('/field-mapping');
+        break;
+      case 'learning':
+        navigate('/courses');
+        break;
+      default:
+        navigate('/courses');
+    }
+  };
   const analyticsRef = useRef<HTMLDivElement | null>(null)
   const farmHealthRef = useRef<HTMLDivElement | null>(null)
   const { profile, user } = useAuth()
@@ -150,9 +175,9 @@ const Index = () => {
         { label: "Health", value: typeof conditionsScore === 'number' ? `${conditionsScore}%` : '—' }
       ],
       features: [
-        "Real-time health monitoring",
-        "Predictive yield analysis", 
-        "Disease detection alerts"
+        { label: "Real-time health monitoring", onClick: () => farmHealthRef.current?.scrollIntoView({ behavior: 'smooth' }) },
+        { label: "Predictive yield analysis", onClick: () => navigate('/simulation') },
+        { label: "Disease detection alerts", onClick: () => navigate('/disease-scanner') }
       ]
     },
     {
@@ -166,9 +191,9 @@ const Index = () => {
         { label: "Efficiency", value: typeof waterEfficiency === 'number' ? `${waterEfficiency}%` : '—' }
       ],
       features: [
-        "Automated scheduling",
-        "Soil moisture tracking",
-        "Weather integration"
+        { label: "Automated scheduling", onClick: () => navigate('/crop-calendar') },
+        { label: "Soil moisture tracking", onClick: () => weatherRef.current?.scrollIntoView({ behavior: 'smooth' }) },
+        { label: "Weather integration", onClick: () => navigate('/simulation') }
       ]
     },
     {
@@ -182,9 +207,9 @@ const Index = () => {
         { label: "Health", value: typeof conditionsScore === 'number' ? `${Math.min(100, Math.max(0, conditionsScore + 5))}%` : '—' }
       ],
       features: [
-        "Grazing rotation planning",
-        "Vegetation health tracking",
-        "Animal location monitoring"
+        { label: "Grazing rotation planning", onClick: () => navigate('/livestock-grazing') },
+        { label: "Vegetation health tracking", onClick: () => navigate('/livestock-grazing') },
+        { label: "Animal location monitoring", onClick: () => navigate('/livestock-grazing') }
       ]
     },
     {
@@ -198,9 +223,9 @@ const Index = () => {
         { label: "Accuracy", value: typeof sustainabilityScore === 'number' ? `${Math.min(100, Math.round((sustainabilityScore % 100)))}%` : '—' }
       ],
       features: [
-        "Predictive modeling",
-        "Trend analysis",
-        "Custom reports"
+        { label: "Predictive modeling", onClick: () => navigate('/simulation') },
+        { label: "Trend analysis", onClick: () => analyticsRef.current?.scrollIntoView({ behavior: 'smooth' }) },
+        { label: "Custom reports", onClick: () => navigate('/results') }
       ]
     },
     {
@@ -214,9 +239,9 @@ const Index = () => {
         { label: "Updates", value: "Daily" }
       ],
       features: [
-        "Boundary mapping",
-        "Change detection",
-        "3D visualization"
+        { label: "Boundary mapping", onClick: () => navigate('/field-mapping') },
+        { label: "Change detection", onClick: () => navigate('/field-mapping') },
+        { label: "3D visualization", onClick: () => navigate('/field-mapping') }
       ]
     },
     {
@@ -235,9 +260,9 @@ const Index = () => {
         })() }
       ],
       features: [
-        "Expert-led courses",
-        "Practical tutorials",
-        "Community forum"
+        { label: "Expert-led courses", onClick: () => navigate('/courses') },
+        { label: "Practical tutorials", onClick: () => navigate('/story') },
+        { label: "Community forum", onClick: () => navigate('/community') }
       ]
     }
   ];
@@ -371,16 +396,22 @@ const Index = () => {
               <BookOpen className="h-5 w-5 text-primary" />
             </div>
             {(() => {
-              const total = Math.max(1, courseProgress.length || 0)
+              const started = courseProgress.length
               const done = courseProgress.filter(c => c.completed).length
-              const pct = Math.round((done / total) * 100)
+              const pct = started > 0 ? Math.round((done / started) * 100) : 0
               return (
                 <>
                   <div className="flex items-center justify-center">
                     <ProgressRing progress={pct} size={100} />
                   </div>
                   <p className="text-center text-sm text-muted-foreground mt-2">
-                    {done} of {total} courses completed
+                    {started > 0 ? (
+                      `${done} of ${started} courses completed`
+                    ) : (
+                      <Link to="/courses" className="text-primary hover:underline">
+                        Start a course to track progress →
+                      </Link>
+                    )}
                   </p>
                 </>
               )
@@ -406,16 +437,22 @@ const Index = () => {
               <Target className="h-5 w-5 text-secondary" />
             </div>
             {(() => {
-              const total = Math.max(1, storyProgress.length || 0)
+              const started = storyProgress.length
               const done = storyProgress.filter(s => s.status === 'completed').length
-              const pct = Math.round((done / total) * 100)
+              const pct = started > 0 ? Math.round((done / started) * 100) : 0
               return (
                 <>
                   <div className="flex items-center justify-center">
                     <ProgressRing progress={pct} size={100} color="hsl(var(--secondary))" />
                   </div>
                   <p className="text-center text-sm text-muted-foreground mt-2">
-                    {done} of {total} goals achieved
+                    {started > 0 ? (
+                      `${done} of ${started} goals achieved`
+                    ) : (
+                      <Link to="/story" className="text-primary hover:underline">
+                        Start Story Journey to set goals →
+                      </Link>
+                    )}
                   </p>
                 </>
               )
@@ -480,7 +517,7 @@ const Index = () => {
                   color={module.color}
                   stats={module.stats}
                   features={module.features}
-                  onClick={() => setSelectedModule(module.id)}
+                  onClick={() => handleModuleClick(module.id)}
                 />
               </div>
             ))}

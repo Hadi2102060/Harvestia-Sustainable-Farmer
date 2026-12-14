@@ -36,6 +36,8 @@ const AdminHealth = lazy(() => import('./pages/admin/AdminHealth'));
 const DiseaseScanner = lazy(() => import('./pages/DiseaseScanner'));
 const CommunityForum = lazy(() => import('./pages/CommunityForum'));
 const CropCalendar = lazy(() => import('./pages/CropCalendar'));
+const LivestockGrazing = lazy(() => import('./pages/LivestockGrazing'));
+const FieldMapping = lazy(() => import('./pages/FieldMapping'));
 
 import { useAuth } from "@/hooks/useAuth";
 // Debug overlay removed per request
@@ -78,6 +80,8 @@ function AppContent() {
           <Route path="disease-scanner" element={<DiseaseScanner />} />
           <Route path="community" element={<CommunityForum />} />
           <Route path="crop-calendar" element={<CropCalendar />} />
+          <Route path="livestock-grazing" element={<LivestockGrazing />} />
+          <Route path="field-mapping" element={<FieldMapping />} />
           <Route path="mini-games" element={<MiniGames />} />
           <Route path="facts" element={<Facts />} />
           <Route path="quizzes" element={<Quizzes />} />

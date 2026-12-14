@@ -13,7 +13,7 @@ interface EnhancedFarmingCardProps {
     label: string;
     value: string;
   }[];
-  features?: string[];
+  features?: (string | { label: string; onClick?: () => void })[];
   onClick?: () => void;
 }
 
@@ -99,12 +99,29 @@ export const EnhancedFarmingCard = ({
           <div className="space-y-2">
             <h4 className="text-sm font-medium text-foreground">Key Features:</h4>
             <div className="space-y-1">
-              {features.slice(0, 3).map((feature, index) => (
-                <div key={index} className="flex items-center text-xs text-muted-foreground">
-                  <ArrowRight className="h-3 w-3 mr-2 text-primary opacity-60" />
-                  {feature}
-                </div>
-              ))}
+              {features.slice(0, 3).map((feature, index) => {
+                const label = typeof feature === 'string' ? feature : feature.label;
+                const handleFeatureClick = typeof feature === 'string' ? undefined : feature.onClick;
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    onClick={(e) => {
+                      if (handleFeatureClick) {
+                        e.stopPropagation();
+                        handleFeatureClick();
+                      }
+                    }}
+                    className={cn(
+                      "w-full flex items-center text-left text-xs text-muted-foreground rounded px-1 py-0.5 transition-colors",
+                      handleFeatureClick && "hover:text-primary hover:bg-primary/10 cursor-pointer"
+                    )}
+                  >
+                    <ArrowRight className="h-3 w-3 mr-2 text-primary opacity-60 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

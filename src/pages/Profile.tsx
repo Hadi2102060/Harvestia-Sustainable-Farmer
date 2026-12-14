@@ -227,12 +227,45 @@ export default function Profile() {
     }
   }
 
-const recentActivity = [
-  { type: "course", action: "Completed lesson 3 in 'NASA Data for Smart Agriculture'", time: "2 hours ago" },
-  { type: "game", action: "Achieved high score in 'Crop Rotation Master'", time: "1 day ago" },
-  { type: "certificate", action: "Earned certificate in 'Sustainable Farming Fundamentals'", time: "3 days ago" },
-  { type: "quiz", action: "Scored 95% on 'Soil Health Basics' quiz", time: "5 days ago" }
-]
+const recentActivity = React.useMemo(() => {
+  const items: Array<{ type: 'course' | 'game' | 'certificate' | 'quiz'; action: string; time: string }> = [];
+
+  for (const cp of courseProgress.slice(0, 3)) {
+    items.push({
+      type: 'course',
+      action: cp.completed
+        ? `Completed course (${cp.course_id})`
+        : `Course in progress: ${cp.progress ?? 0}% (${cp.course_id})`,
+      time: cp.updated_at ? new Date(cp.updated_at).toLocaleDateString() : 'Recently',
+    });
+  }
+
+  for (const gs of gameScores.slice(0, 3)) {
+    items.push({
+      type: 'game',
+      action: `High score ${gs.high_score ?? 0} in ${gs.game_id} (played ${gs.times_played ?? 1}x)`,
+      time: gs.updated_at ? new Date(gs.updated_at).toLocaleDateString() : 'Recently',
+    });
+  }
+
+  if (certCount > 0) {
+    items.push({
+      type: 'certificate',
+      action: `Earned ${certCount} certificate${certCount > 1 ? 's' : ''}`,
+      time: 'Verified',
+    });
+  }
+
+  if (earnedIds.size > 0) {
+    items.push({
+      type: 'quiz',
+      action: `Unlocked ${earnedIds.size} achievement${earnedIds.size > 1 ? 's' : ''}`,
+      time: 'Active',
+    });
+  }
+
+  return items;
+}, [courseProgress, gameScores, certCount, earnedIds]);
 
   if (!user && !isGuest) {
     return (
@@ -495,7 +528,12 @@ const recentActivity = [
             </CardHeader>
             <CardContent>
               <div className="space-y-3">
-                {recentActivity.map((activity, index) => (
+                {recentActivity.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No recent activity yet. Start a course or mini-game to track your progress!
+                  </p>
+                ) : (
+                  recentActivity.map((activity, index) => (
                   <div key={index} className="flex items-start p-3 rounded-lg bg-muted/30">
                     <div className={`p-1 rounded-full mr-3 mt-1 ${
                       activity.type === 'course' ? 'bg-blue-500' :
@@ -512,7 +550,7 @@ const recentActivity = [
                       <p className="text-xs text-muted-foreground">{activity.time}</p>
                     </div>
                   </div>
-                ))}
+                )))}
               </div>
             </CardContent>
           </Card>
