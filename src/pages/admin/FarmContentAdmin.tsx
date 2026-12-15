@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
+
+type Kind = 'facts' | 'calendar';
+type Row = Record<string, string> & { id: string };
+const columns: Record<Kind, { key: string; label: string }[]> = {
+  facts: [{ key: 'fact', label: 'Fact' }, { key: 'category', label: 'Category' }, { key: 'tip', label: 'Tip' }],
+  calendar: [{ key: 'crop', label: 'Crop' }, { key: 'season', label: 'Season' }, { key: 'sowing', label: 'Sowing / planting' }, { key: 'fertilizer', label: 'Fertilizer / crop care' }, { key: 'harvest', label: 'Harvest' }, { key: 'tip', label: 'Operation notes' }],
+};
+const table: Record<Kind, string> = { facts: 'farming_facts', calendar: 'crop_calendar_schedules' };
+
+export function FarmContentAdmin({ kind }: { kind: Kind }) {
+  const fields = columns[kind];
+  const [rows, setRows] = useState<Row[]>([]);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    setLoading(true);
+    const { data, error } = await (supabase as any).from(table[kind]).select('*').order('created_at', { ascending: false });
+    if (error) toast.error(`Could not load ${kind}: ${error.message}`);
+    else setRows((data || []) as Row[]);
+    setLoading(false);
+  };
+  useEffect(() => { void load(); }, [kind]);
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const payload = Object.fromEntries(fields.map(({ key }) => [key, draft[key]?.trim() || '']));
+    if (Object.values(payload).some((value) => !value)) { toast.error('Fill in all fields first.'); return; }
+    const query = editing
+      ? (supabase as any).from(table[kind]).update(payload).eq('id', editing)
+      : (supabase as any).from(table[kind]).insert(payload);
+    const { error } = await query;
+    if (error) toast.error(`Save failed: ${error.message}`);
+    else { toast.success(editing ? 'Updated.' : 'Added.'); setDraft({}); setEditing(null); await load(); }
+  };
+  const edit = (row: Row) => { setEditing(row.id); setDraft(Object.fromEntries(fields.map(({ key }) => [key, row[key] || '']))); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const remove = async (id: string) => {
+    if (!window.confirm('Delete this entry?')) return;
+    const { error } = await (supabase as any).from(table[kind]).delete().eq('id', id);
+    if (error) toast.error(`Delete failed: ${error.message}`); else { toast.success('Deleted.'); await load(); }
+  };
+
+  const title = kind === 'facts' ? 'Facts' : 'Crop Calendar Operations';
+  return <div className="mx-auto max-w-5xl space-y-6">
+    <div><h2 className="text-2xl font-bold">{title}</h2><p className="text-sm text-muted-foreground">Manage the content shown on the public site.</p></div>
+    <form onSubmit={save} className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2">
+      {fields.map(({ key, label }) => <label key={key} className="space-y-1 text-sm"><span>{label}</span>{key === 'tip' || key === 'fact' || key === 'fertilizer' ? <Textarea value={draft[key] || ''} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} required /> : <Input value={draft[key] || ''} onChange={(e) => setDraft({ ...draft, [key]: e.target.value })} required />}</label>)}
+      <div className="flex gap-2 sm:col-span-2"><Button type="submit">{editing ? 'Save changes' : 'Add entry'}</Button>{editing && <Button type="button" variant="outline" onClick={() => { setEditing(null); setDraft({}); }}>Cancel</Button>}</div>
+    </form>
+    {loading ? <p>Loading…</p> : rows.length === 0 ? <p className="text-muted-foreground">No entries yet.</p> : <div className="space-y-3">{rows.map((row) => <article key={row.id} className="rounded-xl border bg-card p-4"><div className="grid gap-2 sm:grid-cols-2">{fields.map(({ key, label }) => <div key={key}><div className="text-xs font-semibold text-muted-foreground">{label}</div><p className="whitespace-pre-wrap text-sm">{row[key]}</p></div>)}</div><div className="mt-3 flex gap-2"><Button size="sm" variant="outline" onClick={() => edit(row)}>Edit</Button><Button size="sm" variant="destructive" onClick={() => void remove(row.id)}>Delete</Button></div></article>)}</div>}
+  </div>;
+}
+export const FactsAdmin = () => <FarmContentAdmin kind="facts" />;
+export const CropCalendarAdmin = () => <FarmContentAdmin kind="calendar" />;

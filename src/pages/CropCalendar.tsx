@@ -23,7 +23,7 @@ interface Reminder {
   done: boolean;
 }
 
-const CROP_SCHEDULES: CropSchedule[] = [
+const FALLBACK_CROP_SCHEDULES: CropSchedule[] = [
   {
     crop: 'বোরো ধান (Boro Rice)',
     season: 'রবি (Rabi)',
@@ -70,6 +70,7 @@ const REMINDER_KEY = 'harvestia_crop_reminders_v1';
 
 export default function CropCalendar() {
   const { user } = useAuth();
+  const [cropSchedules, setCropSchedules] = useState<CropSchedule[]>(FALLBACK_CROP_SCHEDULES);
   const [selectedSeason, setSelectedSeason] = useState<string>('ALL');
   const [reminders, setReminders] = useState<Reminder[]>(() => {
     try {
@@ -83,6 +84,14 @@ export default function CropCalendar() {
   });
   const [newReminder, setNewReminder] = useState('');
   const [newDate, setNewDate] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void (supabase as any).from('crop_calendar_schedules').select('crop, season, sowing, fertilizer, harvest, tip').order('created_at', { ascending: true }).then(({ data, error }: any) => {
+      if (active && !error && Array.isArray(data) && data.length > 0) setCropSchedules(data);
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     try {
@@ -121,8 +130,8 @@ export default function CropCalendar() {
 
   const filteredCrops =
     selectedSeason === 'ALL'
-      ? CROP_SCHEDULES
-      : CROP_SCHEDULES.filter((c) => c.season === selectedSeason);
+      ? cropSchedules
+      : cropSchedules.filter((c) => c.season === selectedSeason);
 
   const addReminder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +202,7 @@ export default function CropCalendar() {
 
       {/* Season Filter */}
       <div className="flex flex-wrap gap-2">
-        {['ALL', 'রবি (Rabi)', 'খরিফ-১ (Kharif-1)', 'খরিফ-২ (Kharif-2)'].map((season) => (
+        {['ALL', ...Array.from(new Set(cropSchedules.map((crop) => crop.season)))].map((season) => (
           <Button
             key={season}
             size="sm"

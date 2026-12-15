@@ -38,6 +38,8 @@ const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const CommunityAdmin = lazy(() => import('./pages/admin/CommunityAdmin'));
 const UsersAdmin = lazy(() => import('./pages/admin/UsersAdmin'));
 const AnalyticsAdmin = lazy(() => import('./pages/admin/AnalyticsAdmin'));
+const FactsAdmin = lazy(() => import('./pages/admin/FarmContentAdmin').then(m => ({ default: m.FactsAdmin })));
+const CropCalendarAdmin = lazy(() => import('./pages/admin/FarmContentAdmin').then(m => ({ default: m.CropCalendarAdmin })));
 const DiseaseScanner = lazy(() => import('./pages/DiseaseScanner'));
 const CommunityForum = lazy(() => import('./pages/CommunityForum'));
 const CropCalendar = lazy(() => import('./pages/CropCalendar'));
@@ -110,6 +112,8 @@ function AppContent() {
           <Route path="courses" element={<CourseAdmin />} />
           <Route path="stories" element={<StoryAdmin />} />
           <Route path="community" element={<CommunityAdmin />} />
+          <Route path="facts" element={<FactsAdmin />} />
+          <Route path="crop-calendar" element={<CropCalendarAdmin />} />
           <Route path="users" element={<UsersAdmin />} />
           <Route path="profile" element={<div />} />
           <Route path="analytics" element={<AnalyticsAdmin />} />

@@ -1,8 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Lightbulb, Calendar, Clock, Leaf, Bug, Droplets } from "lucide-react"
+import { useEffect, useState } from "react"
+import { supabase } from "@/integrations/supabase/client"
 
-const farmingFacts = [
+const fallbackFacts = [
   {
     fact: "Earthworms can process their own body weight in soil every single day, making them nature's ultimate soil aerators.",
     category: "Soil Health",
@@ -54,6 +56,15 @@ const farmingFacts = [
 ]
 
 export default function Facts() {
+  const [farmingFacts, setFarmingFacts] = useState(fallbackFacts)
+  useEffect(() => {
+    let active = true
+    void (supabase as any).from('farming_facts').select('fact, category, tip').order('created_at', { ascending: true }).then(({ data, error }: any) => {
+      if (!active || error || !Array.isArray(data) || data.length === 0) return
+      setFarmingFacts(data.map((row: { fact: string; category: string; tip: string }) => ({ ...row, icon: /pest|insect|bug/i.test(row.category) ? <Bug className="h-4 w-4" /> : /water|soil/i.test(row.category) ? <Droplets className="h-4 w-4" /> : <Leaf className="h-4 w-4" /> })))
+    })
+    return () => { active = false }
+  }, [])
   const today = new Date()
   const dayOfYear = Math.floor((today.getTime() - new Date(today.getFullYear(), 0, 0).getTime()) / 1000 / 60 / 60 / 24)
   const todaysFact = farmingFacts[dayOfYear % farmingFacts.length]

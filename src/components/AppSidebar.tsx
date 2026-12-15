@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect } from "react"
 import {
   Home,
   BookOpen,
@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/hooks/useAuth"
+import { useAudio } from "@/contexts/AudioContext"
 
 // Define navigation items
 const getMainItems = (t: (key: string) => string) => [
@@ -65,7 +66,7 @@ const getQuickItems = (t: (key: string) => string) => [
 export function AppSidebar() {
   const { state, toggleSidebar } = useSidebar()
   const location = useLocation()
-  const [audioEnabled, setAudioEnabled] = useState(true)
+  const { isAudioEnabled: audioEnabled, toggleAudio, playButtonSound } = useAudio()
   const { user, isGuest } = useAuth()
   const currentPath = location.pathname
   const isCollapsed = state === "collapsed"
@@ -128,7 +129,7 @@ export function AppSidebar() {
               {quickItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
-                    <NavLink to={item.url} className={getNavCls}>
+                    <NavLink to={item.url} onClick={playButtonSound} className={getNavCls}>
                       <item.icon className="h-4 w-4" />
                       {!isCollapsed && <span>{item.title}</span>}
                     </NavLink>
@@ -145,7 +146,7 @@ export function AppSidebar() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setAudioEnabled(!audioEnabled)}
+              onClick={toggleAudio}
               className="w-full"
             >
               {audioEnabled ? <Volume2 className="h-4 w-4 mr-2" /> : <VolumeX className="h-4 w-4 mr-2" />}

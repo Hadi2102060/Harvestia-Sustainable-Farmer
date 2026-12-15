@@ -14,6 +14,8 @@ import {
   UserCog,
   BarChart3,
   User,
+  Lightbulb,
+  CalendarDays,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +33,8 @@ const ADMIN_NAV = [
   { title: 'Quiz CRUD', to: '/admin/quizzes', icon: Brain, end: false },
   { title: 'Story CRUD', to: '/admin/stories', icon: BookMarked, end: false },
   { title: 'Community CRUD', to: '/admin/community', icon: Users, end: false },
+  { title: 'Facts', to: '/admin/facts', icon: Lightbulb, end: false },
+  { title: 'Crop Calendar', to: '/admin/crop-calendar', icon: CalendarDays, end: false },
   { title: 'System Health', to: '/admin/health', icon: Activity, end: false },
 ];
 

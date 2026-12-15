@@ -12,6 +12,7 @@ interface AudioSettingsType {
 }
 
 const AudioSettingsContext = createContext<AudioSettingsType | undefined>(undefined);
+let sharedAudioContext: AudioContext | null = null;
 
 interface AudioProviderProps {
   children: ReactNode;
@@ -50,7 +51,9 @@ export const AudioProvider: React.FC<AudioProviderProps> = ({ children }) => {
 
     try {
       const WebAudioContext = window.AudioContext || (window as unknown as { webkitAudioContext: typeof window.AudioContext }).webkitAudioContext;
-      const audioCtx = new WebAudioContext();
+      const audioCtx = sharedAudioContext ?? new WebAudioContext();
+      sharedAudioContext = audioCtx;
+      if (audioCtx.state === 'suspended') void audioCtx.resume();
       const oscillator = audioCtx.createOscillator();
       const gainNode = audioCtx.createGain();
 
