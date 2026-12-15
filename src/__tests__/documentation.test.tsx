@@ -54,6 +54,11 @@ function queryFor(table: string) {
 
 mocks.supabase.from = (table: string) => queryFor(table)
 mocks.supabase.rpc = async () => ({ data: mocks.adminAllowed, error: null })
+mocks.supabase.channel = () => {
+  const channel = { on: () => channel, subscribe: () => channel }
+  return channel
+}
+mocks.supabase.removeChannel = async () => undefined
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: mocks.supabase }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'admin-1', email: 'admin@example.test' }, profile: null, loading: false, isGuest: false }) }))

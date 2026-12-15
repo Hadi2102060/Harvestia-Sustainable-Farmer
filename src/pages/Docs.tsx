@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, CircleDot, Download, ExternalLink, FileText, FlaskConical, Leaf, Loader2, Mail, Map, Printer, Satellite, Share2, ShieldCheck, Sparkles, Sprout } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, CircleDot, Download, ExternalLink, FileText, FlaskConical, Leaf, Loader2, Mail, Map, Printer, Satellite, Search, Share2, ShieldCheck, Sparkles, Sprout } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -108,30 +108,58 @@ export default function Docs() {
   const [content, setContent] = useState<ProjectDocumentationContent | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
 
   useEffect(() => {
     let active = true
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    void (supabase as any).from('project_documentation')
-      .select('published_content,is_published,publish_at,unpublish_at,updated_at')
-      .eq('id', 'harvestia')
-      .maybeSingle()
-      .then(({ data, error: queryError }: { data: ProjectDocumentationRecord | null; error: { message: string } | null }) => {
+    const loadPublishedDocumentation = async (initialLoad = false) => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error: queryError } = await (supabase as any).from('project_documentation')
+          .select('published_content,is_published,publish_at,unpublish_at,updated_at')
+          .eq('id', 'harvestia')
+          .maybeSingle() as { data: ProjectDocumentationRecord | null; error: { message: string } | null }
         if (!active) return
         if (queryError) setError(queryError.message)
-        else if (data) {
+        else {
+          setError(null)
           setRecord(data)
-          setContent(parseDocumentationContent(data.published_content))
+          setContent(data ? parseDocumentationContent(data.published_content) : null)
         }
-      })
-      .catch((reason: unknown) => {
+      } catch (reason) {
         if (active) setError(reason instanceof Error ? reason.message : 'Could not load documentation.')
+      } finally {
+        if (active && initialLoad) setLoading(false)
+      }
+    }
+
+    void loadPublishedDocumentation(true)
+    const channel = supabase.channel('published-project-documentation')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_documentation', filter: 'id=eq.harvestia' }, () => {
+        void loadPublishedDocumentation()
       })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+      .subscribe()
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void loadPublishedDocumentation()
+    }
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    const refreshInterval = window.setInterval(() => void loadPublishedDocumentation(), 30_000)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      window.clearInterval(refreshInterval)
+      void supabase.removeChannel(channel)
+    }
   }, [])
 
-  const sections = content?.sections ?? []
+  const sections = useMemo(() => content?.sections ?? [], [content])
+  const visibleSections = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    if (!term) return sections
+    return sections.filter((section) => `${section.title} ${section.body}`.toLowerCase().includes(term)
+      || (section.id === 'team' && content?.team.some((member) => `${member.name} ${member.role} ${member.contribution}`.toLowerCase().includes(term)))
+      || (section.id === 'changelog' && content?.changelog.some((entry) => `${entry.title} ${entry.summary}`.toLowerCase().includes(term))))
+  }, [sections, search, content])
   const publicationActive = record ? isPublicationActive(record.is_published, record.publish_at, record.unpublish_at) : false
 
   const downloadMarkdown = () => {
@@ -204,8 +232,12 @@ export default function Docs() {
       <div className="grid w-full gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-12 2xl:px-14">
         <aside className="min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
           <p className="mb-3 hidden px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">Pitch deck sections</p>
+          <label className="relative mb-3 block">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <input aria-label="Search documentation" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search this deck" className="h-9 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          </label>
           <nav aria-label="Documentation sections" className="flex gap-2 overflow-x-auto pb-2 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
-            {sections.map((section) => (
+            {visibleSections.map((section) => (
               <a key={section.id} href={`#${section.id}`} className="block shrink-0 rounded-lg border px-3 py-2 text-sm text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground lg:border-transparent">
                 {section.title}
               </a>
@@ -214,7 +246,7 @@ export default function Docs() {
         </aside>
 
         <div className="min-w-0 space-y-8">
-          {sections.map((section) => {
+          {visibleSections.map((section) => {
             const Icon = sectionIcons[section.id] ?? FileText
             const status = statusLabels[section.status]
             return (
@@ -284,7 +316,7 @@ export default function Docs() {
               </section>
             )
           })}
-          {!sections.length && <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No documentation sections have been published yet.</CardContent></Card>}
+          {!visibleSections.length && <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">{sections.length ? `No sections match “${search}”.` : 'No documentation sections have been published yet.'}</CardContent></Card>}
         </div>
       </div>
 
