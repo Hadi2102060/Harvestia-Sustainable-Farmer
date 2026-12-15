@@ -173,7 +173,7 @@ export default function Docs() {
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 160)
-    const canonicalUrl = new URL('/docs', window.location.origin).href
+    const canonicalUrl = 'https://harvestia.cftechlab.tech/docs'
     const imageUrl = new URL('/Team%20logo.jpg', window.location.origin).href
 
     const setHeadAttribute = (selector: string, tagName: 'meta' | 'link', key: string, keyValue: string, value: string, attribute: string) => {
@@ -389,7 +389,10 @@ export default function Docs() {
       <footer className="border-t bg-muted/20">
         <div className="flex w-full flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10 2xl:px-14">
           <span>Harvestia — Sustainable Farmer</span>
-          <a href="https://github.com/hcsarker/Harvestia-Sustainable-Farmer" target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-foreground">Source repository <ExternalLink className="ml-1.5 h-3.5 w-3.5" /></a>
+          <div className="flex flex-wrap gap-5">
+            <a href="https://harvestia.vercel.app" target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-foreground">Vercel deployment <ExternalLink className="ml-1.5 h-3.5 w-3.5" /></a>
+            <a href="https://github.com/hcsarker/Harvestia-Sustainable-Farmer" target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-foreground">Source repository <ExternalLink className="ml-1.5 h-3.5 w-3.5" /></a>
+          </div>
         </div>
       </footer>
     </main>
