@@ -27,8 +27,6 @@ import { supabase } from '@/integrations/supabase/client';
 
 const ADMIN_NAV = [
   { title: 'Overview', to: '/admin', icon: LayoutDashboard, end: true },
-  { title: 'Users & Moderators', to: '/admin/users', icon: UserCog, end: false },
-  { title: 'Admin Profile', to: '/admin/profile', icon: User, end: false },
   { title: 'Site Analytics & Reports', to: '/admin/analytics', icon: BarChart3, end: false },
   { title: 'Course CRUD', to: '/admin/courses', icon: BookOpen, end: false },
   { title: 'Quiz CRUD', to: '/admin/quizzes', icon: Brain, end: false },
@@ -40,12 +38,31 @@ const ADMIN_NAV = [
   { title: 'Documentation', to: '/admin/docs', icon: FileText, end: false },
 ];
 
+const ADMIN_ACCOUNT_NAV = [
+  { title: 'Users & Moderators', to: '/admin/users', icon: UserCog, end: false },
+  { title: 'Admin Profile', to: '/admin/profile', icon: User, end: false },
+];
+
 export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const { user, profile, loading, isGuest } = useAuth();
+  const [headerProfile, setHeaderProfile] = useState(profile);
   const [authorized, setAuthorized] = useState(false);
   const [checking, setChecking] = useState(true);
+  const userId = user?.id;
+
+  useEffect(() => setHeaderProfile(profile), [profile]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const refreshAdminProfile = () => {
+      void supabase.from('profiles').select('*').eq('user_id', userId).maybeSingle()
+        .then(({ data }) => { if (data) setHeaderProfile(data); });
+    };
+    window.addEventListener('profileUpdated', refreshAdminProfile);
+    return () => window.removeEventListener('profileUpdated', refreshAdminProfile);
+  }, [userId]);
 
   useEffect(() => {
     let active = true;
@@ -68,12 +85,12 @@ export const AdminLayout: React.FC = () => {
   if (loading || checking) return <div className="min-h-screen grid place-items-center">Verifying admin access…</div>;
   if (!authorized) return <Navigate to={user ? '/' : '/auth?redirect=/admin'} replace />;
 
-  const initials = profile?.display_name
-    ? profile.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+  const initials = headerProfile?.display_name
+    ? headerProfile.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
     : user?.email?.slice(0, 2).toUpperCase() || 'AD';
 
   const SidebarContent = (
-    <div className="flex flex-col h-full bg-slate-950 text-slate-100 border-r border-slate-800 w-64 shrink-0">
+    <div className="flex h-screen flex-col bg-slate-950 text-slate-100 border-r border-slate-800 w-64 shrink-0">
       <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800">
         <div className="flex items-center gap-2.5">
           <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400">
@@ -94,7 +111,7 @@ export const AdminLayout: React.FC = () => {
         </button>
       </div>
 
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+      <nav aria-label="Admin management" className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
         <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Management
         </div>
@@ -119,11 +136,29 @@ export const AdminLayout: React.FC = () => {
         ))}
       </nav>
 
-      <div className="p-3 border-t border-slate-800">
+      <div className="shrink-0 border-t border-slate-800 p-3">
+        <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Account</div>
+        <nav aria-label="Admin account" className="mb-3 space-y-1">
+          {ADMIN_ACCOUNT_NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) => cn(
+                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                isActive ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-900 hover:text-white',
+              )}
+            >
+              <item.icon className="h-4 w-4 shrink-0" />
+              <span>{item.title}</span>
+            </NavLink>
+          ))}
+        </nav>
         <Button
           variant="outline"
           size="sm"
-          className="w-full justify-start bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800 hover:text-white"
+          className="h-8 w-full justify-start border-slate-700 bg-slate-900 text-xs text-slate-200 hover:bg-slate-800 hover:text-white"
           onClick={() => navigate('/')}
         >
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Main Site
@@ -135,7 +170,7 @@ export const AdminLayout: React.FC = () => {
   return (
     <div className="min-h-screen w-full flex bg-background text-foreground">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block">{SidebarContent}</aside>
+      <aside className="sticky top-0 hidden h-screen self-start lg:block">{SidebarContent}</aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
@@ -174,29 +209,22 @@ export const AdminLayout: React.FC = () => {
               title="View Profile"
             >
               <Avatar className="h-7 w-7">
-                <AvatarImage src={profile?.avatar_url || undefined} />
+                <AvatarImage src={headerProfile?.avatar_url || undefined} />
                 <AvatarFallback className="text-xs bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
                   {initials || <User className="h-3.5 w-3.5" />}
                 </AvatarFallback>
               </Avatar>
               <span className="hidden sm:inline text-xs font-medium max-w-[140px] truncate">
-                {profile?.display_name || user?.email?.split('@')[0] || 'Admin'}
+                {headerProfile?.display_name || user?.email?.split('@')[0] || 'Admin'}
               </span>
             </button>
           </div>
         </header>
 
-        <main className="flex-1 w-full p-4 sm:p-6 overflow-x-hidden">
-          {window.location.pathname === '/admin/profile' ? (
-            <div className="mx-auto max-w-2xl space-y-5">
-              <div><h2 className="text-2xl font-bold">Admin Profile</h2><p className="text-sm text-muted-foreground">Signed in administrator account</p></div>
-              <div className="rounded-xl border bg-card p-6 flex items-center gap-4">
-                <Avatar className="h-16 w-16"><AvatarImage src={profile?.avatar_url || undefined} /><AvatarFallback>{initials}</AvatarFallback></Avatar>
-                <div><p className="font-semibold">{profile?.display_name || user?.email?.split('@')[0] || 'Admin'}</p><p className="text-sm text-muted-foreground">{user?.email}</p><Badge className="mt-2">Administrator</Badge></div>
-              </div>
-            </div>
-          ) : <Outlet />}
-        </main>
+        <main className="min-h-0 flex-1 w-full overflow-x-hidden p-4 sm:p-6"><Outlet /></main>
+        <footer className="border-t px-4 py-2 text-[11px] text-muted-foreground sm:px-6">
+          Harvestia Admin · {new Date().getFullYear()}
+        </footer>
       </div>
     </div>
   );

@@ -34,6 +34,7 @@ const Privacy = lazy(() => import('./pages/Privacy'));
 const Contact = lazy(() => import('./pages/Contact'));
 const VerifyCertificate = lazy(() => import('./pages/VerifyCertificate'));
 const AdminHealth = lazy(() => import('./pages/admin/AdminHealth'));
+const AdminProfile = lazy(() => import('./pages/admin/AdminProfile'));
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const CommunityAdmin = lazy(() => import('./pages/admin/CommunityAdmin'));
 const UsersAdmin = lazy(() => import('./pages/admin/UsersAdmin'));
@@ -118,7 +119,7 @@ function AppContent() {
           <Route path="facts" element={<FactsAdmin />} />
           <Route path="crop-calendar" element={<CropCalendarAdmin />} />
           <Route path="users" element={<UsersAdmin />} />
-          <Route path="profile" element={<div />} />
+          <Route path="profile" element={<AdminProfile />} />
           <Route path="analytics" element={<AnalyticsAdmin />} />
           <Route path="health" element={<AdminHealth />} />
           <Route path="docs" element={<DocumentationAdmin />} />
