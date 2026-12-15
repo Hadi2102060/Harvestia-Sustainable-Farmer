@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTranslation } from 'react-i18next';
 
 interface DiagnosisResult {
+  cropName: string;
   diseaseName: string;
   scientificName: string;
   confidence: number;
@@ -17,52 +18,14 @@ interface DiagnosisResult {
   prevention: string;
 }
 
-const DIAGNOSIS_DB: Record<string, DiagnosisResult> = {
-  spots: {
-    diseaseName: 'পাতার দাগ রোগ (Leaf Spot / Blight)',
-    scientificName: 'Bipolaris / Alternaria spp.',
-    confidence: 89,
-    severity: 'Moderate',
-    symptoms: 'পাতায় বাদামি বা কালচে গোলাকার দাগ এবং চারপাশে হলুদ আভা।',
-    organicRemedy: 'নিম তেল (৫ মিলি/লিটার পানি) বা ট্রাইকোডার্মা জৈব ছত্রাকনাশক ৭ দিন পর পর স্প্রে করুন।',
-    prevention: 'আক্রান্ত পাতা সংগ্রহ করে ধ্বংস করুন এবং জমিতে অতিরিক্ত নাইট্রোজেন সার এড়িয়ে চলুন।',
-  },
-  yellowing: {
-    diseaseName: 'নাইট্রোজেন ঘাটতি / ক্লোরোসিস (Chlorosis)',
-    scientificName: 'Nutrient Deficiency',
-    confidence: 92,
-    severity: 'Low',
-    symptoms: 'নিচের দিকের পাতাগুলো ধীরে ধীরে হলুদ হয়ে যাওয়া ও গাছের বৃদ্ধি কমে যাওয়া।',
-    organicRemedy: 'জমিতে জৈব কম্পোস্ট বা ভার্মিকম্পোস্ট প্রয়োগ করুন এবং পরিমিত ইউরিয়া উপরি-প্রয়োগ করুন।',
-    prevention: 'রোপণের আগে মাটি পরীক্ষা করে সুষম সার ব্যবহার নিশ্চিত করুন।',
-  },
-  insects: {
-    diseaseName: 'পাতা মোড়ানো পোকা / জাব পোকা (Leaf Folder / Aphids)',
-    scientificName: 'Cnaphalocrocis medinalis',
-    confidence: 86,
-    severity: 'High',
-    symptoms: 'পাতা লম্বালম্বিভাবে মোড়ানো, সাদা দাগ বা পাতার রস চুষে নেওয়ার চিহ্ন।',
-    organicRemedy: 'হলুদ আঠালো ফাঁদ (Yellow Sticky Trap) ব্যবহার করুন এবং সাবান-পানি বা নিম তেল স্প্রে করুন।',
-    prevention: 'জমির আল পরিষ্কার রাখুন এবং উপকারী পোকা (যেমন লেডিবার্ড বিটল) সংরক্ষণ করুন।',
-  },
-  healthy: {
-    diseaseName: 'সুস্থ ফসল (Healthy Crop)',
-    scientificName: 'No pathogen detected',
-    confidence: 95,
-    severity: 'Low',
-    symptoms: 'পাতার রঙ স্বাভাবিক সবুজ এবং কোনো দৃশ্যমান রোগ বা পোকার আক্রমণ নেই।',
-    organicRemedy: 'কোনো চিকিৎসার প্রয়োজন নেই। নিয়মিত পানি ও সুষম সার ব্যবস্থাপনা চালিয়ে যান।',
-    prevention: 'সপ্তাহে অন্তত ২ বার জমি পরিদর্শন করুন।',
-  },
-};
-
 export default function DiseaseScanner() {
   const { i18n } = useTranslation();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [symptomType, setSymptomType] = useState<string>('spots');
+  const [symptomType, setSymptomType] = useState<string>('unknown');
   const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState<DiagnosisResult | null>(null);
-  const [analysisSource, setAnalysisSource] = useState<'gemini' | 'local' | null>(null);
+  const [analysisSource, setAnalysisSource] = useState<'gemini' | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -71,6 +34,7 @@ export default function DiseaseScanner() {
     reader.onload = () => {
       setImagePreview(reader.result as string);
       setResult(null);
+      setScanError(null);
     };
     reader.readAsDataURL(file);
   };
@@ -78,33 +42,45 @@ export default function DiseaseScanner() {
   const handleScan = async () => {
     if (!imagePreview) return;
     setScanning(true);
+    setScanError(null);
     try {
       const { data, error } = await supabase.functions.invoke('crop-disease-vision', {
         body: {
           imageBase64: imagePreview,
-          symptomHint: symptomType,
+          symptomHint: symptomType === 'unknown' ? undefined : symptomType,
           language: i18n.language === 'en' ? 'en' : 'bn',
         },
       });
-      if (!error && data?.diagnosis) {
+      if (!error && data?.isCropImage === false) {
+        setResult(null);
+        setAnalysisSource(null);
+        setScanError(i18n.language === 'en'
+          ? 'This does not look like a crop plant photo. Please upload a clear photo of a crop or its leaf.'
+          : 'ছবিতে ফসলের গাছ বা পাতা বোঝা যাচ্ছে না। ফসলের গাছ/পাতার পরিষ্কার ছবি দিন।');
+        return;
+      }
+      if (!error && data?.isCropImage === true && data?.diagnosis) {
         setResult(data.diagnosis as DiagnosisResult);
         setAnalysisSource('gemini');
         return;
       }
     } catch {
-      // Fallback to local diagnostic database when offline or Edge Function not deployed
+      // Show a service error rather than invent a diagnosis without image analysis.
     } finally {
       setScanning(false);
     }
-
-    setResult(DIAGNOSIS_DB[symptomType] || DIAGNOSIS_DB.spots);
-    setAnalysisSource('local');
+    setResult(null);
+    setAnalysisSource(null);
+    setScanError(i18n.language === 'en'
+      ? 'Image analysis is temporarily unavailable. Please try again shortly.'
+      : 'ছবি বিশ্লেষণ সেবা সাময়িকভাবে পাওয়া যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।');
   };
 
   const handleReset = () => {
     setImagePreview(null);
     setResult(null);
     setAnalysisSource(null);
+    setScanError(null);
   };
 
   return (
@@ -116,7 +92,7 @@ export default function DiseaseScanner() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">ফসলের রোগ ও পোকা শনাক্তকরণ (Disease Scanner)</h1>
           <p className="text-sm text-muted-foreground">
-            ফসলের পাতার ছবি আপলোড করে প্রাথমিক রোগ শনাক্ত ও জৈব প্রতিকার জানুন
+            ফসল বা পাতার ছবি দিন—ফসলের বা রোগের নাম আগে থেকে জানা লাগবে না। ছবি থেকে প্রাথমিক শনাক্তকরণ ও পরামর্শ পাবেন।
           </p>
         </div>
       </div>
@@ -125,12 +101,12 @@ export default function DiseaseScanner() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">১. পাতার ছবি আপলোড করুন</CardTitle>
-            <CardDescription>পরিষ্কার আলোতে তোলা আক্রান্ত পাতার ছবি নির্বাচন করুন</CardDescription>
+              <CardDescription>পরিষ্কার আলোতে ফসলের গাছ/পাতার ছবি দিন; মানুষ, পাখি বা অন্য ছবি হলে শনাক্ত করা হবে না।</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <label className="flex flex-col items-center justify-center border-2 border-dashed rounded-xl p-6 cursor-pointer hover:bg-muted/40 transition-colors min-h-[220px]">
               {imagePreview ? (
-                <img src={imagePreview} alt="Uploaded crop leaf" className="max-h-48 rounded-lg object-contain" />
+                <img src={imagePreview} alt="আপলোড করা ফসলের ছবি" className="max-h-48 rounded-lg object-contain" />
               ) : (
                 <div className="flex flex-col items-center text-center gap-2 text-muted-foreground">
                   <Upload className="h-8 w-8 text-primary/70" />
@@ -142,23 +118,24 @@ export default function DiseaseScanner() {
             </label>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">দৃশ্যমান লক্ষণ (ঐচ্ছিক)</label>
+              <label className="text-xs font-medium text-muted-foreground">ছবিতে যে লক্ষণ দেখছেন (না জানলে বাদ দিন)</label>
               <Select value={symptomType} onValueChange={setSymptomType}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="spots">পাতায় দাগ / পচন (Leaf Spots)</SelectItem>
-                  <SelectItem value="yellowing">পাতা হলুদ হয়ে যাওয়া (Yellowing)</SelectItem>
-                  <SelectItem value="insects">পোকামাকড় / পাতা মোড়ানো (Pests)</SelectItem>
-                  <SelectItem value="healthy">স্বাভাবিক পাতা (Check Health)</SelectItem>
+                  <SelectItem value="unknown">লক্ষণ বাছাই করিনি</SelectItem>
+                  <SelectItem value="spots">পাতায় দাগ / পচন</SelectItem>
+                  <SelectItem value="yellowing">পাতা হলুদ হয়ে যাওয়া</SelectItem>
+                  <SelectItem value="insects">পোকামাকড় / পাতা মোড়ানো</SelectItem>
+                  <SelectItem value="healthy">পাতা স্বাভাবিক দেখাচ্ছে</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="flex gap-2">
               <Button className="flex-1" onClick={handleScan} disabled={!imagePreview || scanning}>
-                {scanning ? 'বিশ্লেষণ করা হচ্ছে...' : 'রোগ শনাক্ত করুন'}
+                {scanning ? 'ছবি বিশ্লেষণ করা হচ্ছে...' : 'ছবি বিশ্লেষণ করুন'}
               </Button>
               {imagePreview && (
                 <Button variant="outline" size="icon" onClick={handleReset} title="রিসেট">
@@ -178,7 +155,8 @@ export default function DiseaseScanner() {
             {!result ? (
               <div className="flex flex-col items-center justify-center text-center py-12 text-muted-foreground gap-2">
                 <Leaf className="h-10 w-10 text-muted-foreground/40" />
-                <p className="text-sm">বাম পাশ থেকে ছবি আপলোড করে &quot;রোগ শনাক্ত করুন&quot; বাটনে ক্লিক করুন।</p>
+                <p className="text-sm">ফসল বা পাতার ছবি দিন। ফসলের নাম জানা না থাকলেও সমস্যা নেই।</p>
+                {scanError && <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-left text-sm text-amber-800 dark:text-amber-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{scanError}</p>}
               </div>
             ) : (
               <div className="space-y-4">
@@ -192,10 +170,11 @@ export default function DiseaseScanner() {
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs italic text-muted-foreground">{result.scientificName}</p>
+                    <p className="text-xs text-muted-foreground">ফসল: {result.cropName || 'নিশ্চিত নয়'}</p>
+                    {result.scientificName && <p className="text-xs italic text-muted-foreground">বৈজ্ঞানিক নাম: {result.scientificName}</p>}
                   </div>
                   <Badge variant={result.severity === 'High' ? 'destructive' : result.severity === 'Moderate' ? 'secondary' : 'outline'}>
-                    {result.confidence}% নিশ্চিত
+                    প্রাথমিক মিল {result.confidence}%
                   </Badge>
                 </div>
 
@@ -218,6 +197,7 @@ export default function DiseaseScanner() {
                     <div className="font-medium mb-1">প্রতিরোধমূলক ব্যবস্থা</div>
                     <p className="text-xs text-muted-foreground">{result.prevention}</p>
                   </div>
+                  <p className="text-xs text-muted-foreground">এটি ছবিভিত্তিক প্রাথমিক মূল্যায়ন। নিশ্চিত হওয়ার আগে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।</p>
                 </div>
               </div>
             )}

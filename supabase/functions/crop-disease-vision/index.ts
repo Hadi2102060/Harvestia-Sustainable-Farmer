@@ -150,10 +150,14 @@ Deno.serve(async (req: Request) => {
     }
     const langInstruction = body.language === 'en' ? 'Respond in English.' : 'Respond in simple, farmer-friendly Bengali (বাংলা).';
 
-    const prompt = `You are an expert agricultural plant pathologist. Analyze this crop/leaf image${body.symptomHint ? ` (user symptom hint: ${body.symptomHint})` : ''}.
+    const prompt = `You are an expert agricultural plant pathologist. First determine whether the uploaded image's main subject is an agricultural crop or crop plant/leaf. If the main subject is a person, bird, animal, object, landscape, food, or anything unrelated to a growing crop, set isCropImage to false. Do not let the user's optional symptom hint override what is actually visible in the image.
+If this is a crop plant image, identify the crop from the image when possible. The farmer may not know the crop or disease name, so infer it from visual evidence and use a familiar local/common name in the requested language. If you cannot confidently identify the crop, say so instead of guessing. A healthy crop photo is valid and should receive a cautious health assessment.
+${body.symptomHint ? `Optional symptom hint from the farmer: ${body.symptomHint}.` : ''}
 ${langInstruction}
 Return ONLY a valid JSON object with these exact keys (no markdown fences):
 {
+  "isCropImage": boolean,
+  "cropName": "string (farmer-friendly common name, or 'Unknown')",
   "diseaseName": "string",
   "scientificName": "string",
   "confidence": number (0-100),
@@ -182,20 +186,41 @@ Return ONLY a valid JSON object with these exact keys (no markdown fences):
           responseMimeType: 'application/json',
         },
     });
-    const requestGemini = (model: string) => fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: generationBody,
-      },
-    );
-    let model = 'gemini-3.8-flash';
-    let geminiRes = await requestGemini(model);
-    if (geminiRes.status === 503) {
-      model = 'gemini-3.6-flash';
-      geminiRes = await requestGemini(model);
+    const requestGemini = async (model: string) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 20_000);
+      try {
+        return await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: generationBody,
+            signal: controller.signal,
+          },
+        );
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+    const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    let model = models[0];
+    let geminiRes: Response | undefined;
+    for (const candidate of models) {
+      model = candidate;
+      try {
+        geminiRes = await requestGemini(model);
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'AbortError') || model === models.at(-1)) {
+          throw error;
+        }
+        continue;
+      }
+      if (geminiRes.ok || (geminiRes.status !== 503 && geminiRes.status !== 429) || model === models.at(-1)) {
+        break;
+      }
     }
+    if (!geminiRes) throw new Error('Gemini models returned no response.');
 
     if (!geminiRes.ok) {
       let geminiErrorMessage = 'No error details returned.';
@@ -219,7 +244,14 @@ Return ONLY a valid JSON object with these exact keys (no markdown fences):
     const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
 
-    return new Response(JSON.stringify({ source: 'gemini-vision', model, diagnosis: parsed }), {
+    if (parsed?.isCropImage !== true) {
+      return new Response(JSON.stringify({ source: 'gemini-vision', model, isCropImage: false }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    return new Response(JSON.stringify({ source: 'gemini-vision', model, isCropImage: true, diagnosis: parsed }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
