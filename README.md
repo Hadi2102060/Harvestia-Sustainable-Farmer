@@ -64,6 +64,7 @@ Harvestia brings agricultural learning, interactive farming scenarios, environme
 - Public project documentation is available at `/docs`; its published content and last-updated time are read from Supabase.
 - Authorized administrators can manage drafts, team profiles, changelog entries, and publication windows at `/admin/docs`.
 - Apply `supabase/migrations/20261216040000_project_documentation.sql` after the existing admin/security migrations. Published content is stored separately from admin-only drafts under RLS; the public page stays unavailable until the migration and public read policy are active.
+- Apply later `project_documentation` migrations in timestamp order too; `20261219000000_expand_documentation_pitch_sections.sql` expands the pitch sections for installations that already have the documentation tables.
 - The seed schedule follows the supplied June 10–14 window in the next calendar year (2027, Dhaka time); an administrator can change it or clear the dates for continuous public access.
 - No screenshots, personal team profiles, adoption metrics, or performance claims are seeded unless verified and explicitly added by an administrator.
 

@@ -183,7 +183,7 @@ export default function Docs() {
   return (
     <main className="min-h-screen bg-background">
       <section className="relative overflow-hidden border-b bg-gradient-to-br from-emerald-500/10 via-background to-sky-500/10">
-        <div className="container relative grid gap-8 py-12 sm:py-16 lg:grid-cols-[1fr_auto] lg:items-center lg:py-20">
+        <div className="w-full px-4 py-12 sm:px-6 sm:py-16 lg:grid lg:grid-cols-[1fr_auto] lg:items-center lg:px-10 lg:py-20 2xl:px-14">
           <div className="max-w-3xl">
             <div className="mb-5 flex flex-wrap items-center gap-2">
               <Badge variant="secondary"><FileText className="mr-1.5 h-3.5 w-3.5" /> Project documentation</Badge>
@@ -209,23 +209,24 @@ export default function Docs() {
         </div>
       </section>
 
-      <div className="container grid gap-8 py-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 lg:py-12">
-        <aside className="lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
-          <p className="mb-3 hidden px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">On this page</p>
-          <label className="relative mb-3 block">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <input aria-label="Search documentation" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search docs" className="h-9 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-          </label>
-          <nav aria-label="Documentation sections" className="flex gap-2 overflow-x-auto pb-2 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
-            {visibleSections.map((section) => (
-              <a key={section.id} href={`#${section.id}`} className="block shrink-0 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:whitespace-normal">
-                {section.title}
-              </a>
-            ))}
-          </nav>
-        </aside>
+      <div className="w-full space-y-8 px-4 py-8 sm:px-6 lg:px-10 lg:py-12 2xl:px-14">
+        <div className="sticky top-16 z-20 rounded-2xl border bg-background/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+            <label className="relative block w-full shrink-0 xl:w-72">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <input aria-label="Search documentation" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search documentation" className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            </label>
+            <nav aria-label="Documentation sections" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 xl:pb-0">
+              {visibleSections.map((section) => (
+                <a key={section.id} href={`#${section.id}`} className="block shrink-0 rounded-full border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted hover:text-foreground sm:text-sm">
+                  {section.title}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </div>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-8">
           {visibleSections.map((section) => {
             const Icon = sectionIcons[section.id] ?? FileText
             const status = statusLabels[section.status]
@@ -301,7 +302,7 @@ export default function Docs() {
       </div>
 
       <footer className="border-t bg-muted/20">
-        <div className="container flex flex-col gap-3 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex w-full flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-10 2xl:px-14">
           <span>Harvestia — Sustainable Farmer</span>
           <a href="https://github.com/hcsarker/Harvestia-Sustainable-Farmer" target="_blank" rel="noreferrer" className="inline-flex items-center hover:text-foreground">Source repository <ExternalLink className="ml-1.5 h-3.5 w-3.5" /></a>
         </div>
