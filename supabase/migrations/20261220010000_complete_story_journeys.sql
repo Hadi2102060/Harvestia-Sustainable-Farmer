@@ -1,15 +1,14 @@
 -- Complete the three shipped story journeys with database-backed chapter content.
 -- Safe to re-run: stories are matched by title and chapters by story + chapter number.
 
-CREATE TEMP TABLE harvestia_story_seed (
-  title TEXT PRIMARY KEY,
-  description TEXT NOT NULL,
-  difficulty TEXT NOT NULL,
-  estimated_time TEXT NOT NULL,
-  chapters JSONB NOT NULL
-) ON COMMIT DROP;
-
-INSERT INTO harvestia_story_seed (title, description, difficulty, estimated_time, chapters) VALUES
+DO $migration$
+DECLARE
+  seed RECORD;
+  chapter JSONB;
+  story_uuid UUID;
+BEGIN
+  FOR seed IN
+    SELECT * FROM (VALUES
 ('Sarah''s Green Valley Farm',
  'Join Sarah as she takes over her grandmother’s farm and learns to read field conditions, protect soil, plan water use, and share practical climate-smart decisions with her farming community.',
  'Beginner', '4 lessons · about 40 minutes',
@@ -36,15 +35,9 @@ INSERT INTO harvestia_story_seed (title, description, difficulty, estimated_time
   {"number":2,"title":"Manage Water with Field Checks","description":"The grower combines water-level observations and crop stage to plan irrigation decisions.","duration":"15 min","icon":"Droplets","heading":"Match water decisions to crop stage","sections":[{"title":"Check the field first","text":"The grower measures water depth at consistent points and checks soil and crop stage before irrigating. Regional soil-moisture estimates do not resolve water conditions in every paddy, so direct field checks remain essential."},{"title":"Plan and record irrigation","text":"They note when water enters and leaves each zone, then compare the schedule with crop needs and local guidance. Any water-saving method is used only when it fits the variety, soil, and local practice."},{"title":"Watch for unintended effects","text":"The grower checks for stress, weeds, and uneven growth after each change. If crop condition worsens, the plan is adjusted instead of following a fixed rule."}],"checklist":["Record water depth and crop stage at consistent points.","Compare the planned schedule with local rice guidance.","Recheck crop condition after any irrigation change."],"nasa":{"dataset":"SMAP","purpose":"Regional moisture context only; it does not measure water depth in an individual paddy."}},
   {"number":3,"title":"Use Inputs Based on Crop Need","description":"The grower reviews crop condition and local recommendations before adjusting nutrient inputs.","duration":"15 min","icon":"Sun","heading":"Avoid blanket application","sections":[{"title":"Review the evidence","text":"The grower checks soil-test results when available, crop stage, field history, and local extension recommendations. Leaf color or satellite imagery alone cannot determine a precise fertilizer rate."},{"title":"Apply carefully","text":"Inputs are measured, stored safely, and applied according to product labels and local guidance. The grower avoids application before heavy rain or where runoff could reach waterways."},{"title":"Compare the trial","text":"A small strip with a documented practice is compared with the usual field approach. The grower records the amount applied, labor, crop response, and any adverse effects."}],"checklist":["Review soil-test results and local nutrient recommendations.","Measure and record the input applied to each plot.","Compare trial and usual-practice areas without assuming the trial proves a universal result."],"nasa":{"dataset":"Landsat and MODIS","purpose":"Vegetation patterns may guide scouting; they cannot prescribe fertilizer rates."}},
   {"number":4,"title":"Review Yield and Improve the Next Cycle","description":"The grower compares field records and plans the next season using observed results.","duration":"15 min","icon":"Trophy","heading":"Close the loop with measured results","sections":[{"title":"Harvest by field condition","text":"The grower checks maturity and grain moisture using locally accepted methods, then plans labor and post-harvest handling. Satellite signals may help prioritize visits but do not replace crop inspection."},{"title":"Compare more than yield","text":"They review harvest, input costs, water use, labor, and crop quality for each zone. A yield difference alone may reflect soil, weather, pests, or measurement error."},{"title":"Choose the next test","text":"The grower keeps practices that fit the evidence and resources, and identifies one question for a new small trial. Records make each season more informative than the last."}],"checklist":["Record harvest and grain quality by field zone.","Compare yield, input costs, water use, and labor together.","Choose one manageable question to test next season."],"nasa":{"dataset":"MODIS, Landsat, and NASA POWER","purpose":"Seasonal context for review; local harvest records and field measurements remain primary."}}
- ]$json$::jsonb);
-
-DO $migration$
-DECLARE
-  seed RECORD;
-  chapter JSONB;
-  story_uuid UUID;
-BEGIN
-  FOR seed IN SELECT * FROM harvestia_story_seed LOOP
+  ]$json$::jsonb)
+    ) AS story_seed(title, description, difficulty, estimated_time, chapters)
+  LOOP
     UPDATE public.stories
     SET description = seed.description,
         difficulty = seed.difficulty,
@@ -142,5 +135,3 @@ $function$;
 CREATE TRIGGER update_story_chapter_count
 AFTER INSERT OR UPDATE OR DELETE ON public.story_chapters
 FOR EACH ROW EXECUTE FUNCTION public.sync_story_chapter_count();
-
-DROP TABLE harvestia_story_seed;
