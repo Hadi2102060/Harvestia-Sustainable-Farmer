@@ -15,7 +15,6 @@ import {
   Sun,
   Trophy,
   Star,
-  Settings,
   ArrowLeft,
   BookOpen,
   Clock
@@ -72,7 +71,6 @@ export default function StoryJourney() {
   const [storyChapters, setStoryChapters] = useState<StoryChapterType[]>([])
   const [chaptersLoading, setChaptersLoading] = useState(true)
   const [openChapterId, setOpenChapterId] = useState<string | null>(null)
-  const [isAdmin, setIsAdmin] = useState(false)
 
   // Local session state for time-based progress
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null)
@@ -80,22 +78,6 @@ export default function StoryJourney() {
   const sessionStartRef = useRef<number | null>(null)
   const intervalRef = useRef<number | null>(null)
   const lastSavedProgressRef = useRef<number>(0)
-
-  // Check if user is admin
-  useEffect(() => {
-    const checkAdmin = async () => {
-      if (user) {
-        const { data, error } = await supabase.rpc('is_admin')
-        if (error) {
-          console.error('Failed to check story admin access:', error)
-          setIsAdmin(false)
-          return
-        }
-        setIsAdmin(data === true)
-      }
-    }
-    checkAdmin()
-  }, [user])
 
   const parseDurationSeconds = (duration: string | undefined) => {
     if (!duration) return 60
@@ -303,12 +285,6 @@ export default function StoryJourney() {
                       {story.description}
                     </CardDescription>
                   </div>
-                  {isAdmin && (
-                    <Button onClick={() => navigate('/admin/stories')} variant="outline" size="sm">
-                      <Settings className="h-4 w-4 mr-2" />
-                      Manage
-                    </Button>
-                  )}
                 </div>
                 <div className="flex gap-3 mt-4">
                   <Badge variant="outline" className="flex items-center gap-1">

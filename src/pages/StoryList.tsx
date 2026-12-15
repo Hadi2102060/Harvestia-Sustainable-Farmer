@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { BookOpen, Clock, Settings, Award } from 'lucide-react'
+import { BookOpen, Clock, Award } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/use-toast'
@@ -35,28 +35,12 @@ export default function StoryList() {
   const [stories, setStories] = useState<Story[]>([])
   const [storyProgress, setStoryProgress] = useState<Record<string, StoryProgress>>({})
   const [loading, setLoading] = useState(true)
-  const [isAdmin, setIsAdmin] = useState(false)
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       navigate('/auth')
     }
   }, [authLoading, isAuthenticated, navigate])
-
-  useEffect(() => {
-    const checkAdmin = async () => {
-      if (user) {
-        const { data, error } = await supabase.rpc('is_admin')
-        if (error) {
-          console.error('Failed to check story admin access:', error)
-          setIsAdmin(false)
-          return
-        }
-        setIsAdmin(data === true)
-      }
-    }
-    checkAdmin()
-  }, [user])
 
   const fetchStories = React.useCallback(async () => {
     try {
@@ -164,12 +148,6 @@ export default function StoryList() {
               Choose your learning path and embark on an agricultural adventure
             </p>
           </div>
-          {isAdmin && (
-            <Button onClick={() => navigate('/admin/stories')} variant="outline">
-              <Settings className="h-4 w-4 mr-2" />
-              Manage Stories
-            </Button>
-          )}
         </div>
       </div>
 
@@ -179,7 +157,7 @@ export default function StoryList() {
             <BookOpen className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
             <h3 className="text-lg font-semibold mb-2">No Stories Available</h3>
             <p className="text-muted-foreground">
-              {isAdmin ? 'Create your first story to get started.' : 'Check back soon for new stories!'}
+              Check back soon for new stories!
             </p>
           </CardContent>
         </Card>
