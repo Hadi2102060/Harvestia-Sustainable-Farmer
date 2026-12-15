@@ -162,6 +162,72 @@ export default function Docs() {
   }, [sections, search, content])
   const publicationActive = record ? isPublicationActive(record.is_published, record.publish_at, record.unpublish_at) : false
 
+  useEffect(() => {
+    const previousTitle = document.title
+    const restore: Array<() => void> = []
+    const title = content?.title || 'Harvestia project documentation'
+    const summary = (content?.sections.find((section) => section.id === 'overview')?.body || content?.tagline || 'Climate-smart agriculture learning, simulation, and farm tools.')
+      .replace(/[#*_`()]/g, '')
+      .replace(/\[/g, '')
+      .replace(/\]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160)
+    const canonicalUrl = new URL('/docs', window.location.origin).href
+    const imageUrl = new URL('/Team%20logo.jpg', window.location.origin).href
+
+    const setHeadAttribute = (selector: string, tagName: 'meta' | 'link', key: string, keyValue: string, value: string, attribute: string) => {
+      let element = document.head.querySelector<HTMLElement>(selector)
+      const created = !element
+      if (!element) {
+        element = document.createElement(tagName)
+        element.setAttribute(key, keyValue)
+        document.head.append(element)
+      }
+      const previousValue = element.getAttribute(attribute)
+      element.setAttribute(attribute, value)
+      restore.push(() => {
+        if (created) element?.remove()
+        else if (previousValue === null) element?.removeAttribute(attribute)
+        else element?.setAttribute(attribute, previousValue)
+      })
+    }
+
+    document.title = publicationActive ? `${title} | Harvestia` : 'Harvestia project documentation'
+    setHeadAttribute('meta[name="description"]', 'meta', 'name', 'description', summary, 'content')
+    setHeadAttribute('meta[name="robots"]', 'meta', 'name', 'robots', publicationActive ? 'index,follow,max-image-preview:large' : 'noindex,nofollow', 'content')
+    setHeadAttribute('link[rel="canonical"]', 'link', 'rel', 'canonical', canonicalUrl, 'href')
+    setHeadAttribute('meta[property="og:title"]', 'meta', 'property', 'og:title', title, 'content')
+    setHeadAttribute('meta[property="og:description"]', 'meta', 'property', 'og:description', summary, 'content')
+    setHeadAttribute('meta[property="og:url"]', 'meta', 'property', 'og:url', canonicalUrl, 'content')
+    setHeadAttribute('meta[property="og:image"]', 'meta', 'property', 'og:image', imageUrl, 'content')
+    setHeadAttribute('meta[name="twitter:title"]', 'meta', 'name', 'twitter:title', title, 'content')
+    setHeadAttribute('meta[name="twitter:description"]', 'meta', 'name', 'twitter:description', summary, 'content')
+    setHeadAttribute('meta[name="twitter:image"]', 'meta', 'name', 'twitter:image', imageUrl, 'content')
+
+    const jsonLd = document.createElement('script')
+    jsonLd.id = 'harvestia-docs-jsonld'
+    jsonLd.type = 'application/ld+json'
+    jsonLd.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: title,
+      applicationCategory: 'EducationalApplication',
+      operatingSystem: 'Web',
+      url: canonicalUrl,
+      description: summary,
+      image: imageUrl,
+      featureList: implementedFeatures.map((feature) => feature.title),
+    })
+    if (publicationActive && content) document.head.append(jsonLd)
+
+    return () => {
+      document.title = previousTitle
+      restore.reverse().forEach((restoreElement) => restoreElement())
+      jsonLd.remove()
+    }
+  }, [content, publicationActive])
+
   const downloadMarkdown = () => {
     if (!content) return
     const team = content.team.map((member) => `### ${member.name}\n\n**${member.role}**\n\n${member.contribution}${member.email && member.email_public_approved ? `\n\nEmail: ${member.email}` : ''}`).join('\n\n')

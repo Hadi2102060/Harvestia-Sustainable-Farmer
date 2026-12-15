@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /auth
+Disallow: /reset-password
+Disallow: /profile
+Disallow: /results
+
+Sitemap: https://harvestia.cftechlab.tech/sitemap.xml

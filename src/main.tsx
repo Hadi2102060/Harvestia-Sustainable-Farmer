@@ -36,13 +36,65 @@ const rootEl = document.getElementById('root');
 if (!rootEl) {
 	console.error('[main] #root element not found');
 } else {
+	const assetReloadParam = '__asset_reload';
+	const showChunkRecovery = () => {
+		rootEl.replaceChildren();
+		const panel = document.createElement('main');
+		panel.className = 'mx-auto grid min-h-screen max-w-2xl place-content-center gap-4 p-6 text-center';
+		const heading = document.createElement('h1');
+		heading.className = 'text-2xl font-bold';
+		heading.textContent = 'A new Harvestia update is available';
+		const message = document.createElement('p');
+		message.className = 'text-muted-foreground';
+		message.textContent = 'The page could not load one of its updated files. Reload to get the current version.';
+		const button = document.createElement('button');
+		button.className = 'mx-auto rounded-md bg-primary px-5 py-2.5 font-medium text-primary-foreground';
+		button.textContent = 'Reload Harvestia';
+		button.addEventListener('click', () => {
+			const url = new URL(window.location.href);
+			url.searchParams.delete(assetReloadParam);
+			window.location.replace(url.href);
+		});
+		panel.append(heading, message, button);
+		rootEl.append(panel);
+	};
+
+	window.addEventListener('vite:preloadError', (event) => {
+		event.preventDefault();
+		const url = new URL(window.location.href);
+		if (url.searchParams.has(assetReloadParam)) {
+			showChunkRecovery();
+			return;
+		}
+
+		url.searchParams.set(assetReloadParam, Date.now().toString());
+		void (async () => {
+			if ('serviceWorker' in navigator) {
+				const registrations = await navigator.serviceWorker.getRegistrations().catch(() => []);
+				await Promise.allSettled(registrations.map((registration) => registration.unregister()));
+			}
+			if ('caches' in window) {
+				const cacheNames = await caches.keys().catch(() => []);
+				await Promise.allSettled(cacheNames.filter((name) => name.startsWith('harvestia-offline-')).map((name) => caches.delete(name)));
+			}
+			window.location.replace(url.href);
+		})();
+	});
+
 	(async () => {
 		try {
 			const { default: App } = await import('./App.tsx');
 			createRoot(rootEl).render(<App />);
+			window.setTimeout(() => {
+				const url = new URL(window.location.href);
+				if (url.searchParams.has(assetReloadParam)) {
+					url.searchParams.delete(assetReloadParam);
+					history.replaceState(null, '', url.href);
+				}
+			}, 60_000);
 			if ('serviceWorker' in navigator && import.meta.env.PROD) {
 				window.addEventListener('load', () => {
-					navigator.serviceWorker.register('/sw.js').catch((err) => {
+					navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => registration.update()).catch((err) => {
 						console.warn('[SW] registration failed:', err);
 					});
 				});
