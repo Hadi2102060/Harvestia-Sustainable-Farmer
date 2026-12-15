@@ -43,7 +43,7 @@ export default function QuizExam() {
     }
   }, [quiz, totalSeconds, startAt])
 
-  // Allow guest access: no redirect to /auth here; guest submissions will be graded locally via edge function
+  // Guests may preview questions, but only authenticated users can submit answers.
 
   // If we're loading too long, show a friendly error instead of infinite spinner
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function QuizExam() {
   }, [loading, authLoading, quiz])
 
   const handleSubmit = useCallback(async () => {
-    if (!quizId) return
+    if (!quizId || !isAuthenticated || isGuest) return
     setSubmitting(true)
     
     // Check if user has attempts left
@@ -70,7 +70,7 @@ export default function QuizExam() {
       setResult(res)
     }
     setSubmitting(false)
-  }, [answers, quizId, submitQuizAnswers, quiz])
+  }, [answers, quizId, submitQuizAnswers, quiz, isAuthenticated, isGuest])
 
   // Robust countdown based on startAt and totalSeconds
   useEffect(() => {
@@ -104,7 +104,7 @@ export default function QuizExam() {
           if (!q) {
             console.error('QuizExam: Quiz is null after loading')
           } else {
-            console.log('QuizExam: Quiz questions count:', q.quiz_questions?.length)
+            console.log('QuizExam: Quiz questions count:', q.questions.length)
           }
         }
       } catch (error) {
@@ -227,7 +227,7 @@ export default function QuizExam() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {quiz.quiz_questions?.map((q: QuizQuestion, idx: number) => (
+              {quiz.questions.map((q: QuizQuestion, idx: number) => (
                 <div key={q.id} className="p-4 border rounded-md">
                   <div className="font-medium mb-2">Q{idx + 1}. {q.question}</div>
                   <div className="text-sm">
@@ -281,7 +281,7 @@ export default function QuizExam() {
     <div className="container py-6">
       {(!isAuthenticated || isGuest) && !authLoading ? (
         <div className="mb-4 p-3 rounded-md border bg-muted/40 text-sm">
-          You are taking this quiz in guest mode. Your score will be shown but not saved to your account.
+          You can preview this quiz in guest mode. Sign in to submit your answers and save your score.
         </div>
       ) : null}
       <div className="mb-6">
@@ -333,7 +333,7 @@ export default function QuizExam() {
             {current < total - 1 ? (
               <AudioButton onClick={handleNext} disabled={!answers[currentQuestion?.id]} soundType="button">Next <ChevronRight className="h-4 w-4 ml-1"/></AudioButton>
             ) : (
-              <AudioButton onClick={handleSubmit} disabled={submitting || (typeof quiz.attempts_left === 'number' && quiz.attempts_left <= 0)} soundType="success">
+              <AudioButton onClick={handleSubmit} disabled={!isAuthenticated || isGuest || submitting || (typeof quiz.attempts_left === 'number' && quiz.attempts_left <= 0)} soundType="success">
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Submit
               </AudioButton>

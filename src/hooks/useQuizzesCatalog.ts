@@ -87,15 +87,8 @@ export function useQuizzesCatalog(): UseQuizzesCatalogResult {
         return
       }
       
-      // Get actual question counts from quiz_questions table for each quiz
+      // The trigger-maintained count avoids granting learners direct table access.
       const quizPromises = quizzesData.map(async (quiz) => {
-        const { data: questionsData, error: questionsError } = await supabase
-          .from('quiz_questions')
-          .select('id')
-          .eq('quiz_id', quiz.id)
-        
-        const actualQuestionsCount = questionsData?.length || 0
-        
         // Get user attempts if authenticated
         let attempts_used = 0
         if (user && isAuthenticated && !user.is_anonymous) {
@@ -116,7 +109,7 @@ export function useQuizzesCatalog(): UseQuizzesCatalogResult {
           title: quiz.title,
           difficulty: quiz.difficulty || 'Easy',
           nasa_topic: quiz.nasa_topic,
-          questions_count: actualQuestionsCount,
+          questions_count: quiz.questions_count || 0,
           attempts_allowed,
           attempted: attempts_used > 0,
           attempts_used,

@@ -50,7 +50,7 @@ export const useAchievements = () => {
         supabase.from('achievements').select('id, name, description, icon'),
         supabase.from('user_achievements').select('id, achievement_id, earned_at').eq('user_id', user.id),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (supabase as any).from('user_certificates').select('id').eq('user_id', user.id),
+        (supabase as any).from('certificates').select('id').eq('user_id', user.id),
         supabase.from('story_chapters').select('id'),
       ])
       const dbAch = (ach as Achievement[]) || []

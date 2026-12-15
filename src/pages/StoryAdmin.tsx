@@ -139,13 +139,9 @@ export default function StoryAdmin() {
       }
 
       try {
-        // Check admin via email or user metadata
-        const adminEmails = [
-          'hcsarker2002@gmail.com', 'hridoy.pstu.cse19@gmail.com', 'harvestia06@gmail.com'
-          // Add more admin emails here
-        ]
-        
-        const userIsAdmin = user.email && adminEmails.includes(user.email.toLowerCase())
+        const { data, error } = await supabase.rpc('is_admin')
+        if (error) throw error
+        const userIsAdmin = data === true
         setIsAdmin(userIsAdmin)
 
         if (!userIsAdmin) {

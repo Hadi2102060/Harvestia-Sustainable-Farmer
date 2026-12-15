@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -455,6 +455,28 @@ export const AgriculturalSimulation = () => {
             />
           </div>
         </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>How this simulation calculates results</CardTitle>
+            <CardDescription>
+              Educational heuristic only; weather noise makes weekly yield vary between runs.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm text-muted-foreground">
+            <p><code>weekly yield = previous yield + 0.05 + random(-0.05, 0.05) t/ha</code></p>
+            <p><code>soil moisture = max(10, previous moisture - 0.02 percentage points)</code></p>
+            <p><code>yield score = min(100, yield / target yield × 100)</code></p>
+            <p><code>moisture score = 100 if moisture &gt; 20, otherwise moisture / 20 × 100</code></p>
+            <p><code>farm score = (yield score + moisture score) / 2</code></p>
+            <p><code>revenue = yield × $500 × 10; profit = revenue - recorded costs</code></p>
+            <p>
+              Location-based SMAP-labelled values seed the displayed moisture, but are synthetic demo data.
+              Scheduled choices currently change budget and recorded costs, not the yield/moisture formula;
+              the NASA POWER chart is informational and is not an input to this heuristic.
+            </p>
+          </CardContent>
+        </Card>
 
         {/* Outcomes Panel */}
         <OutcomesPanel

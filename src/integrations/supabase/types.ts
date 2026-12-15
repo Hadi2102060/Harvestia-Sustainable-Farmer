@@ -163,7 +163,9 @@ export type Database = {
           join_date: string
           level: number | null
           location: string | null
+          role: string
           updated_at: string
+          user_type: string
           user_id: string
         }
         Insert: {
@@ -176,7 +178,9 @@ export type Database = {
           join_date?: string
           level?: number | null
           location?: string | null
+          role?: string
           updated_at?: string
+          user_type?: string
           user_id: string
         }
         Update: {
@@ -189,7 +193,9 @@ export type Database = {
           join_date?: string
           level?: number | null
           location?: string | null
+          role?: string
           updated_at?: string
+          user_type?: string
           user_id?: string
         }
         Relationships: []
@@ -481,12 +487,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      is_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       get_quiz_questions_secure: {
         Args: { quiz_id_param: string }
         Returns: {
-          explanation: string
+          explanation: string | null
           id: string
-          nasa_data_reference: Json
+          nasa_data_reference: Json | null
           options: Json
           question: string
           quiz_id: string
@@ -496,9 +506,15 @@ export type Database = {
         Args: { answers_param: Json; quiz_id_param: string }
         Returns: Json
       }
-      validate_quiz_answer: {
-        Args: { question_id: string; submitted_answer: string }
-        Returns: boolean
+      verify_certificate: {
+        Args: { p_code: string }
+        Returns: {
+          certificate_id: string
+          certificate_name: string | null
+          course_id: string | null
+          issued_at: string
+          verification_code: string
+        }[]
       }
     }
     Enums: {

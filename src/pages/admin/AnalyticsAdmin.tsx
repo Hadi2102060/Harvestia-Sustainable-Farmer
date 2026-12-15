@@ -47,7 +47,7 @@ export default function AnalyticsAdmin() {
             db.from('courses').select('id', { count: 'exact', head: true }),
             db.from('quizzes').select('id', { count: 'exact', head: true }),
             db.from('quiz_attempts').select('id', { count: 'exact', head: true }),
-            db.from('user_certificates').select('id', { count: 'exact', head: true }),
+            db.from('certificates').select('id', { count: 'exact', head: true }),
             db.from('community_posts').select('id', { count: 'exact', head: true }),
             db.from('crop_reminders').select('id', { count: 'exact', head: true }),
           ]);

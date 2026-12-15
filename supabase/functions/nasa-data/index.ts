@@ -1,6 +1,8 @@
 // deno-lint-ignore-file no-explicit-any
 // @ts-expect-error Deno global provided in edge runtime
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { enforceRateLimit } from '../_shared/rate-limit.ts'
+import { validateNasaDataRequest, type NASADataRequest } from './validation.ts'
 // Minimal declaration for local type-check (edge runtime provides Deno)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare const Deno: any;
@@ -8,16 +10,7 @@ declare const Deno: any;
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
-
-interface NASADataRequest {
-  dataType: 'MODIS' | 'VIIRS' | 'SMAP' | 'ECOSTRESS' | 'GPM_IMERG' | 'MERRA2' | 'NASA_POWER' | 'GIBS' | 'GISS' | 'OCO-2' | 'Landsat'
-  location?: string
-  latitude?: number
-  longitude?: number
-  startDate?: string
-  endDate?: string
-  parameters?: string[]
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 }
 
 interface NASAPowerArgs {
@@ -27,6 +20,8 @@ interface NASAPowerArgs {
   endDate?: string
   parameters?: string[]
 }
+
+const MAX_REQUEST_BYTES = 16 * 1024
 
 function toYMD(date: Date): string {
   const y = date.getUTCFullYear()
@@ -74,6 +69,7 @@ async function fetchNASAPower({ latitude, longitude, startDate, endDate, paramet
 
   return {
     type: 'NASA_POWER_Agro',
+    source: 'NASA POWER API',
     latitude,
     longitude,
     timestamp: new Date().toISOString(),
@@ -83,32 +79,99 @@ async function fetchNASAPower({ latitude, longitude, startDate, endDate, paramet
 }
 
 Deno.serve(async (req: Request) => {
-  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders })
   }
 
   try {
-    // Lightweight health check
     if (req.method === 'GET') {
-      const hasUrl = Boolean(Deno.env.get('SUPABASE_URL'))
-      const hasAnon = Boolean(Deno.env.get('SUPABASE_ANON_KEY'))
-      const hasService = Boolean(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'))
       return new Response(
-        JSON.stringify({ ok: true, env: { url: hasUrl, anon: hasAnon, service: hasService } }),
+        JSON.stringify({ ok: true }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
+    if (req.method !== 'POST') {
+      return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+        status: 405,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
-    const supabase = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      // Prefer service role for server-side privileged operations (RLS-safe), fallback to anon.
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? ''
-    )
+    const contentLength = Number(req.headers.get('content-length') ?? 0)
+    if (contentLength > MAX_REQUEST_BYTES) {
+      return new Response(JSON.stringify({ error: 'Request must be JSON and smaller than 16 KB' }), {
+        status: 413,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (!req.headers.get('content-type')?.includes('application/json')) {
+      return new Response(JSON.stringify({ error: 'Content-Type must be application/json' }), {
+        status: 415,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const requestText = await req.text()
+    if (new TextEncoder().encode(requestText).byteLength > MAX_REQUEST_BYTES) {
+      return new Response(JSON.stringify({ error: 'Request must be smaller than 16 KB' }), {
+        status: 413,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
-    const { dataType, location = 'global', latitude, longitude, startDate, endDate, parameters }: NASADataRequest = await req.json()
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    if (!supabaseUrl || !serviceRoleKey) {
+      return new Response(JSON.stringify({ error: 'NASA data service is not configured' }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const supabase = createClient(supabaseUrl, serviceRoleKey)
 
-    // Build cache key
+    let rateLimited: boolean
+    try {
+      rateLimited = await enforceRateLimit(req, 'nasa-data', 60, 10)
+    } catch (rateError) {
+      console.error('NASA rate-limit check failed', rateError)
+      return new Response(JSON.stringify({ error: 'NASA data service is temporarily unavailable' }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (rateLimited) {
+      return new Response(JSON.stringify({ error: 'Rate limit exceeded. Please retry later.' }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    let requestBody: unknown
+    try {
+      requestBody = JSON.parse(requestText)
+    } catch {
+      return new Response(JSON.stringify({ error: 'Invalid JSON body' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const validatedRequest = validateNasaDataRequest(requestBody)
+    if (!validatedRequest) {
+      return new Response(JSON.stringify({ error: 'Invalid NASA data request' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    const {
+      dataType,
+      location = 'global',
+      latitude,
+      longitude,
+      startDate,
+      endDate,
+      parameters,
+    } = validatedRequest
+
     let cacheLocationKey = location
     if (dataType === 'NASA_POWER') {
       const now = new Date()
@@ -122,35 +185,6 @@ Deno.serve(async (req: Request) => {
       if (typeof latitude === 'number' && typeof longitude === 'number') {
         cacheLocationKey = `lat=${latitude},lon=${longitude}`
       }
-    }
-
-    // Basic rate limiting: 60 requests per 10-minute window per anon/auth context (IP not tracked here)
-    try {
-      const svcKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-      const authHeader = svcKey
-        ? `Bearer ${svcKey}`
-        : (req.headers.get('Authorization') || `Bearer ${Deno.env.get('SUPABASE_ANON_KEY')}`)
-      const apiKeyHeader = svcKey ?? (Deno.env.get('SUPABASE_ANON_KEY') ?? '')
-      const rateRes = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/upsert_rate`, {
-        method: 'POST',
-        headers: {
-          'apikey': apiKeyHeader,
-          'Authorization': authHeader,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ resource: 'nasa-data', window_minutes: 10, p_user: null })
-      })
-      if (rateRes.ok) {
-        const count = await rateRes.json()
-        if (typeof count === 'number' && count > 60) {
-          return new Response(JSON.stringify({ error: 'Rate limit exceeded. Please retry later.' }), {
-            status: 429,
-            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-          })
-        }
-      }
-    } catch (rlErr) {
-      console.warn('Rate limit check failed', rlErr)
     }
 
     // Check cache first
@@ -170,20 +204,14 @@ Deno.serve(async (req: Request) => {
     }
 
     // Data generation/fetch
-  let nasaData: Record<string, unknown>;
+    let nasaData: Record<string, unknown>
     if (dataType === 'NASA_POWER') {
-      // Use real NASA POWER API for agro parameters
-      if (typeof latitude !== 'number' || typeof longitude !== 'number') {
-        return new Response(JSON.stringify({ error: 'latitude and longitude are required for NASA_POWER' }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-        })
-      }
-
       nasaData = await fetchNASAPower({ latitude, longitude, startDate, endDate, parameters })
     } else {
-      // Synthetic demo data for other types (placeholder)
-      nasaData = generateNASAData(dataType, location, startDate, endDate, latitude, longitude, parameters)
+      nasaData = {
+        ...generateNASAData(dataType, location, startDate, endDate, latitude, longitude, parameters),
+        source: 'synthetic-demo',
+      }
     }
 
     // Cache the data
@@ -208,8 +236,8 @@ Deno.serve(async (req: Request) => {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
     console.error('NASA Data API Error:', message)
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
+    return new Response(JSON.stringify({ error: 'NASA data request failed' }), {
+      status: 502,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })
   }

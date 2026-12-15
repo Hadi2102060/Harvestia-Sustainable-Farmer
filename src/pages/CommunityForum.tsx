@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { MessageSquare, ThumbsUp, Send, Users, ImagePlus, X, Pencil, Trash2, Check } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useToast } from '@/hooks/use-toast';
 
 interface Reply {
   id: string;
@@ -65,6 +66,7 @@ const INITIAL_POSTS: ForumPost[] = [
 
 export default function CommunityForum() {
   const { user, profile } = useAuth();
+  const { toast } = useToast();
   const [posts, setPosts] = useState<ForumPost[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -201,14 +203,30 @@ export default function CommunityForum() {
 
   const handleLike = async (postId: string) => {
     const target = posts.find((p) => p.id === postId);
-    const nextLikes = (target?.likes || 0) + 1;
-    setPosts(posts.map((p) => (p.id === postId ? { ...p, likes: nextLikes } : p)));
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await (supabase as any).from('community_posts').update({ likes: nextLikes }).eq('id', postId);
-    } catch {
-      // ignore if local-only post
+    if (!target) return;
+
+    if (user && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(postId)) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const { data, error } = await (supabase as any).rpc('like_community_post', {
+          p_post_id: postId,
+        });
+        if (error) throw error;
+        if (typeof data !== 'number') throw new Error('Invalid like response');
+        setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likes: data } : p)));
+      } catch {
+        toast({
+          title: 'Like could not be saved',
+          description: 'Please try again.',
+          variant: 'destructive',
+        });
+      }
+      return;
     }
+
+    setPosts((prev) => prev.map((p) =>
+      p.id === postId ? { ...p, likes: p.likes + 1 } : p
+    ));
   };
 
   const handleReply = async (postId: string) => {

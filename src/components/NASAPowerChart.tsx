@@ -55,6 +55,7 @@ export const NASAPowerChart: React.FC<NASAPowerChartProps> = ({ latitude, longit
   })
 
   const [series, setSeries] = useState<Array<{ date: string } & Partial<Record<ParamKey, number | null>>>>([])
+  const [dataSource, setDataSource] = useState<string>('Source not reported')
 
   const activeParams = useMemo(
     () => (Object.keys(selected) as ParamKey[]).filter(k => selected[k]),
@@ -73,8 +74,16 @@ export const NASAPowerChart: React.FC<NASAPowerChartProps> = ({ latitude, longit
       if (cancelled) return
       if (data?.data?.daily_data) {
         setSeries(data.data.daily_data)
+        setDataSource(
+          data.source === 'NASA POWER API'
+            ? 'NASA POWER API'
+            : data.source === 'synthetic-demo'
+              ? 'Synthetic demo'
+              : 'Source not reported'
+        )
       } else {
         setSeries([])
+        setDataSource('Source not reported')
       }
     }
     run()
@@ -94,6 +103,7 @@ export const NASAPowerChart: React.FC<NASAPowerChartProps> = ({ latitude, longit
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           NASA POWER (30-day)
+          <Badge variant={dataSource === 'NASA POWER API' ? 'outline' : 'secondary'}>{dataSource}</Badge>
           {typeof latitude === 'number' && typeof longitude === 'number' && (
             <Badge variant="outline">{latitude.toFixed(2)}, {longitude.toFixed(2)}</Badge>
           )}

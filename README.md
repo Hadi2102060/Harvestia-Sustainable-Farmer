@@ -10,7 +10,7 @@ Sustainable Agriculture • Simulation • NASA Data • Gamified Learning
 
 ## 1. Overview
 
-Harvestia is a cross‑platform (Web + Mobile) learning and decision-support platform for sustainable agriculture. It combines satellite data, interactive simulation, structured learning content, and gamification to help users adopt climate‑smart practices.
+Harvestia is a cross‑platform (Web + Mobile) learning and decision-support platform for sustainable agriculture. It combines NASA POWER observations, clearly labelled synthetic remote-sensing demos, interactive simulation, structured learning content, and gamification to help users explore climate‑smart practices.
 
 If you want a concise executive + technical snapshot, see `PROJECT_SUMMARY.md`.
 
@@ -22,7 +22,7 @@ If you want a concise executive + technical snapshot, see `PROJECT_SUMMARY.md`.
 | ---------------------- | ---------------------------------------------------- | ------------------------------------------------------------------ |
 | Dashboard              | Farming modules & KPIs                               | Crop yield trends, weather, sustainability stats                   |
 | Simulation             | Weekly crop + resource management                    | Choose crop, soil, location, make decisions, view outcomes         |
-| NASA Data              | MODIS / SMAP / GISS / OCO-2 / Landsat visualizations | Remote sensing insights for moisture, vegetation, temperature, CO₂ |
+| NASA Data              | NASA POWER live data + synthetic demo charts          | Agroclimate observations and clearly labelled illustrative series |
 | Learning               | Courses + progress + certificates                    | Structured curriculum with completion tracking                     |
 | Story Journey          | Chapter-based narrative                              | Unlock chapters, track story progress via Supabase                 |
 | Mini-Games             | Strategy / quiz / optimization                       | Reinforce learning with engagement loops                           |
@@ -40,7 +40,7 @@ If you want a concise executive + technical snapshot, see `PROJECT_SUMMARY.md`.
 
 **Backend / Infra**: Supabase (Postgres, Auth, Edge Functions, Storage)
 
-**Data & Visualization**: NASA datasets (proxied), custom hooks, charts, geospatial layers
+**Data & Visualization**: NASA POWER (proxied), synthetic remote-sensing demos, custom hooks, charts, geospatial layers
 
 **Utilities**: lucide-react icons, embla-carousel, date-fns
 
@@ -75,8 +75,7 @@ VITE_SUPABASE_ANON_KEY=...
 # Optional alias used by code if present
 VITE_SUPABASE_PUBLISHABLE_KEY=...
 
-# Comma-separated admin emails to allow the Admin UI route
-# Note: Edge function requires ADMIN_EMAILS as a server secret too
+# Comma-separated admin emails to show the Admin UI route (not server authorization)
 VITE_ADMIN_EMAILS=...
 
 # Mobile (Expo) – PUBLIC prefix for exposure
@@ -84,7 +83,7 @@ EXPO_PUBLIC_SUPABASE_URL=...
 EXPO_PUBLIC_SUPABASE_ANON_KEY=...
 ```
 
-Never commit real keys. Rotate the existing hardcoded anon key and remove it from source if still present.
+Never commit service-role or third-party API keys. Supabase anon/publishable keys are public client identifiers; RLS and function authorization are the security boundary. Rotate any credentials that were exposed in Git history according to the provider's rotation guidance.
 
 ---
 
@@ -105,7 +104,7 @@ npm run dev
 ```bash
 cd mobile
 npm install
-cp ../.env.example .env     # or create new with EXPO_PUBLIC_* vars
+cp .env.example .env
 npm start
 ```
 
@@ -132,30 +131,17 @@ npm run test      # (planned) run unit tests
 
 ## Admin Setup (Quiz CRUD)
 
-The Admin UI at `/admin/quiz` is gated by `VITE_ADMIN_EMAILS` on the client and uses direct database operations for quiz management.
+The Admin UI at `/admin/quiz` uses `VITE_ADMIN_EMAILS` as a client-side visibility gate only. It is not an authorization boundary: database RLS policies must enforce every admin read and write.
 
-1. In your `.env`:
+1. Optionally set a client-side UI allowlist in `.env`:
 
 ```
 VITE_ADMIN_EMAILS="admin1@example.com,admin2@example.com"
 ```
 
-2. Set function secrets (via Supabase UI or CLI):
+2. Apply the latest Supabase migrations. Grant the initial admin role only through a trusted Supabase dashboard or server-side database connection.
 
-```
-SUPABASE_URL
-SUPABASE_ANON_KEY
-SUPABASE_SERVICE_ROLE_KEY
-ADMIN_EMAILS="admin1@example.com,admin2@example.com"
-```
-
-3. Deploy or redeploy the function:
-
-```
-supabase functions deploy admin-quiz --project-ref <your-project-ref>
-```
-
-Client requests include both `Authorization` and `apikey` headers to ensure smooth auth propagation to the function.
+The repository does not currently contain an `admin-quiz` Edge Function. Quiz and profile operations use the signed-in client and database RLS; never put a service-role key in the browser or mobile app.
 
 ---
 
@@ -173,9 +159,11 @@ Planned Enhancements:
 
 ## 9. NASA Data Integration
 
-- Client calls Supabase edge function `nasa-data`
-- Function proxies & normalizes responses
-- Hooks (`useNASAData`) provide loading/error states
+- The web client first checks the public, non-user-specific `nasa_data_cache`, then calls the Supabase Edge Function `nasa-data`.
+- NASA POWER daily agroclimate observations are fetched from NASA's API by the Edge Function and cached for six hours.
+- MODIS, SMAP, GISS, OCO-2, Landsat, and other non-POWER responses are synthetic demo data in the current Edge Function; they are not live satellite retrievals.
+- `NASADataVisualization` renders those synthetic series as charts. `NASAPowerChart` renders NASA POWER variables for the selected coordinates.
+- Hooks (`useNASAData`) expose loading and error states. Development fallback data is also synthetic and should be identified as such.
 
 Future:
 
@@ -217,10 +205,10 @@ Future:
 
 ## 13. Security & Compliance
 
-- Enforce RLS policies for user tables
-- Edge function proxy for external APIs (no direct keys client-side)
-- Input validation + throttling for data fetch parameters
-- Rotate Supabase anon key if leaked historically
+- User-owned rows must be scoped by `auth.uid()` in RLS. Admin access is enforced by database role checks; client email allowlists are UX-only.
+- Public Supabase anon/publishable keys are intended for clients; service-role and third-party API keys remain server-only.
+- Edge Functions validate request shape, cap payloads, and apply server-side rate limits. Deploy the migrations and function configuration before relying on these controls.
+- See [Judge Walkthrough](docs/JUDGE_WALKTHROUGH.md) for the NASA data flow, a reproducible simulation calculation, and the security review/deployment checklist.
 
 ---
 

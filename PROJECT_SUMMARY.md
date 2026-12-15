@@ -31,7 +31,7 @@ Harvestia is a cross-platform (Web + Mobile) learning, simulation, and decision-
 | Courses                 | Cards, progress, metadata          | ✅           | 🔄                    |
 | Story Journey           | Chapters + lock/progress           | ✅           | 🔄                    |
 | Simulation              | Weekly loop, decisions, outcomes   | ✅           | 🔄 (phased)           |
-| NASA Data               | Fetch + charts (MODIS, SMAP, etc.) | ✅           | 🔄 (simplified first) |
+| NASA Data               | NASA POWER fetch + synthetic demo charts | ✅     | 🔄 (more live sources planned) |
 | Mini-Games              | Listing + metadata                 | ✅           | 🔄                    |
 | Profile & Achievements  | Stats, badges, activity log        | ✅           | 🔄                    |
 | Certificates            | Listing / progress                 | ✅           | 🔄                    |
@@ -46,7 +46,7 @@ Legend: ✅ implemented, 🔄 planned / in progress.
 - Data & Auth: Supabase (Postgres, Auth, Edge Functions, Storage).
 - Visualization: `recharts`, `deck.gl`, `maplibre-gl`, `react-map-gl`.
 - State/Data Fetch: React Query abstraction + custom hooks.
-- NASA Data Integration: via Supabase Edge Function proxy (`nasa-data`).
+- NASA POWER data is proxied through `nasa-data`; other NASA-labelled chart datasets are synthetic demos today.
 
 ## 6. Architecture Overview
 
@@ -62,15 +62,16 @@ Recommended future separation: `shared/` for pure logic (simulation engine, scor
 ## 7. Data Concerns & Extensibility
 
 - Supabase tables: story chapters, quiz data, user progress (implied — validate schema).
-- Edge functions insulate external API keys (NASA endpoints) from client exposure.
-- Add rate limiting & caching layer for expensive Earth observation requests.
+- Edge functions keep server-only API keys out of client bundles and proxy NASA POWER requests.
+- Rate limiting, request validation, and six-hour caching protect the current proxy.
 - Introduce versioned simulation configs (e.g., `/configs/simulation/v1.json`).
 
 ## 8. Security & Compliance Notes
 
-- Move current hardcoded Supabase anon key into environment variables (`.env`, `EXPO_PUBLIC_*` for mobile, `VITE_*` for web).
-- Enforce RLS (Row Level Security) policies for user-specific tables.
-- Sanitize / throttle user inputs for NASA data queries to avoid abuse.
+- Keep public anon keys in environment variables; never bundle service-role or Gemini keys.
+- Enforce owner-scoped RLS and database admin-role checks; client-side email lists are not authorization.
+- Apply the latest security migration and verify RLS/function behavior against the deployed Supabase project.
+- See `docs/JUDGE_WALKTHROUGH.md` for data provenance, simulation calculations, and judge verification steps.
 
 ## 9. Performance Considerations
 

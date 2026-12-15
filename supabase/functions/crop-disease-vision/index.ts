@@ -4,9 +4,12 @@ declare const Deno: {
   env: { get: (key: string) => string | undefined };
 };
 
+import { enforceRateLimit } from '../_shared/rate-limit.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
 interface VisionRequest {
@@ -16,31 +19,135 @@ interface VisionRequest {
   language?: 'bn' | 'en';
 }
 
+const MAX_REQUEST_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const apiKey = Deno.env.get('GEMINI_API_KEY');
-    if (!apiKey) {
+    if (req.method !== 'POST') {
       return new Response(
-        JSON.stringify({ error: 'GEMINI_API_KEY is not configured in Supabase Edge Function secrets.' }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: 'Method not allowed' }),
+        { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 
-    const body = (await req.json()) as VisionRequest;
-    if (!body?.imageBase64) {
+    const contentLength = Number(req.headers.get('content-length') ?? 0);
+    if (contentLength > MAX_REQUEST_BYTES) {
+      return new Response(
+        JSON.stringify({ error: 'Image request exceeds the 5 MB limit' }),
+        { status: 413, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    if (!req.headers.get('content-type')?.includes('application/json')) {
+      return new Response(
+        JSON.stringify({ error: 'Content-Type must be application/json' }),
+        { status: 415, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const requestText = await req.text();
+    if (new TextEncoder().encode(requestText).byteLength > MAX_REQUEST_BYTES) {
+      return new Response(
+        JSON.stringify({ error: 'Image request exceeds the 5 MB limit' }),
+        { status: 413, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    let requestBody: unknown;
+    try {
+      requestBody = JSON.parse(requestText);
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON body' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    if (!requestBody || typeof requestBody !== 'object' || Array.isArray(requestBody)) {
+      return new Response(
+        JSON.stringify({ error: 'Invalid image analysis request' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    const body = requestBody as VisionRequest;
+    if (typeof body.imageBase64 !== 'string' || body.imageBase64.length === 0) {
       return new Response(
         JSON.stringify({ error: 'imageBase64 is required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
+    if (body.symptomHint !== undefined &&
+      (typeof body.symptomHint !== 'string' || body.symptomHint.length > 500)) {
+      return new Response(
+        JSON.stringify({ error: 'symptomHint must be 500 characters or fewer' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    if (body.language !== undefined && body.language !== 'bn' && body.language !== 'en') {
+      return new Response(
+        JSON.stringify({ error: 'Unsupported response language' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
-    // Strip data URL prefix if present
-    const cleanBase64 = body.imageBase64.replace(/^data:image\/\w+;base64,/, '');
-    const mimeType = body.mimeType || 'image/jpeg';
+    const dataUrlMatch = /^data:(image\/(?:jpeg|png|webp));base64,/i.exec(body.imageBase64);
+    const cleanBase64 = dataUrlMatch
+      ? body.imageBase64.slice(dataUrlMatch[0].length)
+      : body.imageBase64;
+    const mimeType = (body.mimeType || dataUrlMatch?.[1] || 'image/jpeg').toLowerCase();
+    if (!ALLOWED_MIME_TYPES.has(mimeType) ||
+      (dataUrlMatch && dataUrlMatch[1].toLowerCase() !== mimeType) ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64)) {
+      return new Response(
+        JSON.stringify({ error: 'Provide a valid JPEG, PNG, or WebP image' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    let decodedImage: string;
+    try {
+      decodedImage = atob(cleanBase64);
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Image data is not valid base64' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    if (decodedImage.length === 0 || decodedImage.length > MAX_IMAGE_BYTES) {
+      return new Response(
+        JSON.stringify({ error: 'Image must be smaller than 5 MB' }),
+        { status: 413, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const apiKey = Deno.env.get('GEMINI_API_KEY');
+    if (!apiKey) {
+      return new Response(
+        JSON.stringify({ error: 'Crop analysis service is not configured.' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    let rateLimited: boolean;
+    try {
+      rateLimited = await enforceRateLimit(req, 'crop-disease-vision', 10, 10);
+    } catch (rateError) {
+      console.error('Crop analysis rate-limit check failed', rateError);
+      return new Response(
+        JSON.stringify({ error: 'Crop analysis service is temporarily unavailable.' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    if (rateLimited) {
+      return new Response(
+        JSON.stringify({ error: 'Rate limit exceeded. Please retry later.' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
     const langInstruction = body.language === 'en' ? 'Respond in English.' : 'Respond in simple, farmer-friendly Bengali (বাংলা).';
 
     const prompt = `You are an expert agricultural plant pathologist. Analyze this crop/leaf image${body.symptomHint ? ` (user symptom hint: ${body.symptomHint})` : ''}.
@@ -82,9 +189,9 @@ Return ONLY a valid JSON object with these exact keys (no markdown fences):
     });
 
     if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
+      console.error('Gemini image analysis failed', geminiRes.status);
       return new Response(
-        JSON.stringify({ error: 'Gemini API error', details: errText }),
+        JSON.stringify({ error: 'Crop image analysis failed.' }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -98,8 +205,9 @@ Return ONLY a valid JSON object with these exact keys (no markdown fences):
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err) {
+    console.error('Crop image analysis error', err);
     return new Response(
-      JSON.stringify({ error: (err as Error).message || 'Unexpected error' }),
+      JSON.stringify({ error: 'Unexpected crop image analysis error.' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

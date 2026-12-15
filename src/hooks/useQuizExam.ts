@@ -3,15 +3,14 @@ import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/use-toast'
 
-interface QuizQuestion {
+export interface QuizQuestion {
   id: string
   question: string
   options: string[]
-  correct_answer: string
-  explanation?: string
+  explanation?: string | null
 }
 
-interface QuizData {
+export interface QuizData {
   id: string
   title: string
   difficulty: string
@@ -22,14 +21,14 @@ interface QuizData {
   attempts_left: number
 }
 
-interface QuizResult {
+export interface QuizResult {
   score: number
   total_questions: number
   percentage: number
   passed: boolean
 }
 
-interface UserQuizResult {
+export interface UserQuizResult {
   id: string
   user_id: string
   quiz_id: string
@@ -39,6 +38,23 @@ interface UserQuizResult {
   completed_at: string
   quiz_title: string
   quiz_difficulty: string
+}
+
+function parseQuizResult(value: unknown): QuizResult | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const result = value as Record<string, unknown>
+  if (typeof result.score !== 'number' ||
+    typeof result.total_questions !== 'number' ||
+    typeof result.percentage !== 'number' ||
+    typeof result.passed !== 'boolean') {
+    return null
+  }
+  return {
+    score: result.score,
+    total_questions: result.total_questions,
+    percentage: result.percentage,
+    passed: result.passed,
+  }
 }
 
 export function useQuizExam() {
@@ -67,19 +83,14 @@ export function useQuizExam() {
         return null
       }
 
-      // Get quiz questions from database
-      const { data: questions, error: questionsError } = await supabase
-        .from('quiz_questions')
-        .select('id, question, options, correct_answer, explanation')
-        .eq('quiz_id', quizId)
-
-      console.log('useQuizExam: Questions query result:', { questions, questionsError })
+      const { data: questions, error: questionsError } = await supabase.rpc(
+        'get_quiz_questions_secure',
+        { quiz_id_param: quizId }
+      )
 
       if (questionsError) {
-        console.error('useQuizExam: Failed to load questions - Error details:', questionsError)
-        console.error('useQuizExam: Error message:', questionsError.message)
-        console.error('useQuizExam: Error details:', questionsError.details)
-        toast({ title: 'Error', description: `Failed to load questions: ${questionsError.message}`, variant: 'destructive' })
+        console.error('useQuizExam: Failed to load secure questions:', questionsError)
+        toast({ title: 'Error', description: 'Failed to load questions', variant: 'destructive' })
         return null
       }
 
@@ -91,9 +102,12 @@ export function useQuizExam() {
 
       // Process questions to ensure correct types
       const processedQuestions: QuizQuestion[] = questions.map(q => ({
-        ...q,
-        options: Array.isArray(q.options) ? q.options as string[] : 
-                typeof q.options === 'string' ? [q.options] : []
+        id: q.id,
+        question: q.question,
+        options: Array.isArray(q.options)
+          ? q.options.filter((option): option is string => typeof option === 'string')
+          : typeof q.options === 'string' ? [q.options] : [],
+        explanation: q.explanation,
       }))
 
       // Get user's previous attempts if logged in
@@ -142,77 +156,38 @@ export function useQuizExam() {
 
     setLoading(true)
     try {
-      // Get quiz questions with correct answers
-      const { data: questions, error: questionsError } = await supabase
-        .from('quiz_questions')
-        .select('id, correct_answer')
-        .eq('quiz_id', quizId)
-
-      if (questionsError || !questions) {
-        toast({ title: 'Error', description: 'Failed to validate answers', variant: 'destructive' })
-        return null
-      }
-
-      // Calculate score
-      let correctAnswers = 0
-      const totalQuestions = questions.length
-
-      questions.forEach(question => {
-        if (answers[question.id] === question.correct_answer) {
-          correctAnswers++
-        }
+      const { data, error } = await supabase.rpc('submit_quiz_results', {
+        quiz_id_param: quizId,
+        answers_param: answers,
       })
+      if (error) throw error
 
-      const percentage = Math.round((correctAnswers / totalQuestions) * 100)
-      const passed = percentage >= 70
+      const result = parseQuizResult(data)
+      if (!result) throw new Error('Quiz result response was invalid')
 
-      // Save result to database
-      const { error: saveError } = await supabase
-        .from('user_quiz_results')
-        .insert({
-          user_id: user.id,
-          quiz_id: quizId,
-          score: correctAnswers,
-          total_questions: totalQuestions,
-          answers,
-          completed_at: new Date().toISOString()
+      let achievementEarned = ''
+      if (result.percentage === 100) {
+        achievementEarned = 'Perfect Score'
+      } else if (result.percentage >= 90) {
+        achievementEarned = 'Silver Quiz'
+      } else if (result.percentage >= 80) {
+        achievementEarned = 'Bronze Quiz'
+      }
+
+      if (achievementEarned) {
+        toast({
+          title: '🏆 Achievement Unlocked!',
+          description: `You scored ${result.score}/${result.total_questions} (${result.percentage}%) and earned ${achievementEarned}!`,
         })
-
-      if (saveError) {
-        console.error('Error saving quiz result:', saveError)
-        toast({ title: 'Warning', description: 'Quiz submitted but result not saved', variant: 'destructive' })
       } else {
-        // Check for achievements
-        let achievementEarned = ''
-        if (percentage === 100) {
-          achievementEarned = 'Perfect Score'
-        } else if (percentage >= 90) {
-          achievementEarned = 'Silver Quiz'
-        } else if (percentage >= 80) {
-          achievementEarned = 'Bronze Quiz'
-        }
-
-        if (achievementEarned) {
-          toast({ 
-            title: '🏆 Achievement Unlocked!', 
-            description: `You scored ${correctAnswers}/${totalQuestions} (${percentage}%) and earned ${achievementEarned}!`,
-          })
-        } else {
-          toast({ 
-            title: 'Quiz Submitted!', 
-            description: `You scored ${correctAnswers}/${totalQuestions} (${percentage}%)`,
-            variant: passed ? 'default' : 'destructive'
-          })
-        }
+        toast({
+          title: 'Quiz Submitted!',
+          description: `You scored ${result.score}/${result.total_questions} (${result.percentage}%)`,
+          variant: result.passed ? 'default' : 'destructive'
+        })
       }
 
-      return {
-        score: correctAnswers,
-        total_questions: totalQuestions,
-        percentage,
-        passed
-      }
-
+      return result
     } catch (error) {
       console.error('Error submitting quiz:', error)
       toast({ title: 'Error', description: 'Failed to submit quiz', variant: 'destructive' })

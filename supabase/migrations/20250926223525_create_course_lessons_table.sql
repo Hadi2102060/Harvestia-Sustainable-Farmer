@@ -24,43 +24,79 @@ CREATE INDEX IF NOT EXISTS idx_course_lessons_course_id ON public.course_lessons
 CREATE INDEX IF NOT EXISTS idx_course_lessons_order ON public.course_lessons(course_id, order_index);
 
 -- Add unique constraint to prevent duplicate order within same course
-CREATE UNIQUE INDEX IF NOT EXISTS uq_course_lesson_order 
-    ON public.course_lessons(course_id, order_index);
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM public.course_lessons
+        GROUP BY course_id, order_index
+        HAVING COUNT(*) > 1
+    ) THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_course_lesson_order
+            ON public.course_lessons(course_id, order_index);
+    ELSE
+        RAISE NOTICE 'Unique course lesson order index skipped because duplicate order values exist';
+    END IF;
+END;
+$$;
 
 -- Enable RLS (Row Level Security)
 ALTER TABLE public.course_lessons ENABLE ROW LEVEL SECURITY;
 
 -- Create RLS policies
 -- Allow everyone to read published lessons
+DROP POLICY IF EXISTS "Anyone can read published lessons" ON public.course_lessons;
 CREATE POLICY "Anyone can read published lessons" 
     ON public.course_lessons FOR SELECT 
     USING (is_published = true);
 
--- Allow authenticated users to insert/update/delete lessons
-CREATE POLICY "Authenticated users can manage lessons" 
-    ON public.course_lessons FOR ALL
-    USING (auth.role() = 'authenticated');
-
--- Function to update course lesson_count automatically
-CREATE OR REPLACE FUNCTION update_course_lesson_count()
-RETURNS TRIGGER AS $$
+-- Function to update courses.lessons_count automatically
+CREATE OR REPLACE FUNCTION public.update_course_lesson_count()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+    old_course_id uuid;
+    new_course_id uuid;
 BEGIN
-    -- Update the lesson_count in courses table
-    UPDATE public.courses 
-    SET lesson_count = (
-        SELECT COUNT(*) 
-        FROM public.course_lessons 
-        WHERE course_id = COALESCE(NEW.course_id, OLD.course_id)
-        AND is_published = true
-    )
-    WHERE id = COALESCE(NEW.course_id, OLD.course_id);
-    
-    RETURN COALESCE(NEW, OLD);
+    IF TG_OP <> 'INSERT' THEN
+        old_course_id := OLD.course_id;
+    END IF;
+    IF TG_OP <> 'DELETE' THEN
+        new_course_id := NEW.course_id;
+    END IF;
+
+    IF old_course_id IS NOT NULL THEN
+        UPDATE public.courses AS course
+        SET lessons_count = (
+            SELECT COUNT(*)::integer
+            FROM public.course_lessons AS lesson
+            WHERE lesson.course_id = old_course_id
+              AND lesson.is_published IS TRUE
+        )
+        WHERE course.id = old_course_id;
+    END IF;
+
+    IF new_course_id IS NOT NULL AND new_course_id IS DISTINCT FROM old_course_id THEN
+        UPDATE public.courses AS course
+        SET lessons_count = (
+            SELECT COUNT(*)::integer
+            FROM public.course_lessons AS lesson
+            WHERE lesson.course_id = new_course_id
+              AND lesson.is_published IS TRUE
+        )
+        WHERE course.id = new_course_id;
+    END IF;
+
+    RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 -- Create trigger to auto-update lesson count
+DROP TRIGGER IF EXISTS trigger_update_course_lesson_count ON public.course_lessons;
 CREATE TRIGGER trigger_update_course_lesson_count
     AFTER INSERT OR UPDATE OR DELETE ON public.course_lessons
     FOR EACH ROW
-    EXECUTE FUNCTION update_course_lesson_count();
+    EXECUTE FUNCTION public.update_course_lesson_count();

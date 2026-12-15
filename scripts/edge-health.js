@@ -41,7 +41,7 @@ async function main() {
   console.log('nasa-data health check ->')
   const nasaRes = await fetch(`${url}/functions/v1/nasa-data`, {
     method: 'GET',
-    headers: { apikey: anon }
+    headers: { apikey: anon, Authorization: `Bearer ${anon}` }
   })
   const nasaBody = await nasaRes.json()
   console.log({ status: nasaRes.status, body: nasaBody })

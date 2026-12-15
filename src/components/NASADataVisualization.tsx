@@ -251,8 +251,11 @@ export default function NASADataVisualization({ dataType, location = "global", t
             <CardTitle className="flex items-center space-x-2">
               <span>{title}</span>
               <Badge variant="outline" className="text-xs">NASA {dataType}</Badge>
+              <Badge variant="secondary" className="text-xs">Synthetic demo</Badge>
             </CardTitle>
-            <CardDescription>{description}</CardDescription>
+            <CardDescription>
+              {description} Demo values are synthetic; this card is not showing a live satellite retrieval.
+            </CardDescription>
           </div>
         </div>
       </CardHeader>

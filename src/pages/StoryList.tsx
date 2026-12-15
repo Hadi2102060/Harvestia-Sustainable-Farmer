@@ -46,13 +46,13 @@ export default function StoryList() {
   useEffect(() => {
     const checkAdmin = async () => {
       if (user) {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .single()
-        
-        setIsAdmin((data as { role?: string })?.role === 'admin')
+        const { data, error } = await supabase.rpc('is_admin')
+        if (error) {
+          console.error('Failed to check story admin access:', error)
+          setIsAdmin(false)
+          return
+        }
+        setIsAdmin(data === true)
       }
     }
     checkAdmin()

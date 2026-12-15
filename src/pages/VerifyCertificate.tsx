@@ -6,9 +6,9 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 
 type VerifyRow = {
-  id: string
-  user_id: string
   certificate_id: string
+  certificate_name: string | null
+  course_id: string | null
   issued_at: string
   verification_code: string | null
 }
@@ -81,32 +81,27 @@ export default function VerifyCertificate() {
     setError(null)
     setRecord(null)
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: rows } = await (supabase as any)
-        .from('user_certificates')
-        .select('id,user_id,certificate_id,issued_at,verification_code')
-        .eq('verification_code', trimmed)
-        .limit(1)
-      const row = (rows && rows[0]) as VerifyRow | undefined
+      const { data: rows, error: verifyError } = await supabase.rpc('verify_certificate', {
+        p_code: trimmed,
+      })
+      if (verifyError) throw verifyError
+      const row = rows?.[0]
       if (!row) {
         setError('No certificate found for this code')
         setLoading(false)
         return
       }
       setRecord(row)
-      // Load certificate meta and course
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: certRow } = await (supabase as any)
-        .from('certificates')
-        .select('id,title,course_id')
-        .eq('id', row.certificate_id)
-        .single()
-      setCert((certRow as CertificateRow) || null)
-      if (certRow?.course_id) {
+      setCert({
+        id: row.certificate_id,
+        title: row.certificate_name || 'Certificate',
+        course_id: row.course_id,
+      })
+      if (row.course_id) {
         const { data: courseRow } = await supabase
           .from('courses')
           .select('id,title,instructor,duration')
-          .eq('id', certRow.course_id as string)
+          .eq('id', row.course_id)
           .single()
         setCourse((courseRow as CourseRow) || null)
       } else {

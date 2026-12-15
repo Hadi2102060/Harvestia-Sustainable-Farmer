@@ -54,7 +54,7 @@ export const useNASAData = () => {
                   for (const p of params) entry[p] = root[p]?.[k] ?? null
                   return entry
                 })
-                return { type: 'NASA_POWER_Agro', latitude, longitude, timestamp: new Date().toISOString(), parameters: params, data: { daily_data } }
+                return { type: 'NASA_POWER_Agro', source: 'NASA POWER API', latitude, longitude, timestamp: new Date().toISOString(), parameters: params, data: { daily_data } }
               }
             } catch {
               // ignore and fall through to synthetic
@@ -68,7 +68,7 @@ export const useNASAData = () => {
             WS2M: 0.5 + Math.random() * 4,
             ALLSKY_SFC_SW_DWN: 3 + Math.random() * 5
           }))
-          return { type: 'NASA_POWER_Agro', latitude: request.latitude ?? 0, longitude: request.longitude ?? 0, timestamp: new Date().toISOString(), parameters: params, data: { daily_data } }
+          return { type: 'NASA_POWER_Agro', source: 'synthetic-demo', latitude: request.latitude ?? 0, longitude: request.longitude ?? 0, timestamp: new Date().toISOString(), parameters: params, data: { daily_data } }
         }
         const mock = {
           timestamp: new Date().toISOString(),
@@ -80,7 +80,7 @@ export const useNASAData = () => {
             type === 'Landsat' ? { land_classification: { cropland: 70, forest: 12, grassland: 10, urban: 6, water: 2 }, land_health_index: 81 } :
             { sample: true }
         }
-        return mock
+        return { ...mock, source: 'synthetic-demo' }
       }
 
       // Cache-first (DB) strategy to avoid unnecessary edge function invocations
@@ -147,7 +147,7 @@ export const useNASAData = () => {
                 for (const p of params) entry[p] = root[p]?.[k] ?? null
                 return entry
               })
-              return { type: 'NASA_POWER_Agro', latitude, longitude, timestamp: new Date().toISOString(), parameters: params, data: { daily_data } }
+              return { type: 'NASA_POWER_Agro', source: 'NASA POWER API', latitude, longitude, timestamp: new Date().toISOString(), parameters: params, data: { daily_data } }
             }
           } catch {
             // ignore; fallback failed, return original data below

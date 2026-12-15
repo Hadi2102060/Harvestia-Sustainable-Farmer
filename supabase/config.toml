@@ -1,1 +1,7 @@
 project_id = "bnyagvqylorlastljrey"
+
+[functions.nasa-data]
+verify_jwt = true
+
+[functions.crop-disease-vision]
+verify_jwt = true

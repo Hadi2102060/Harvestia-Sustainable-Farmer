@@ -1,9 +1,16 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  'https://bnyagvqylorlastljrey.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJueWFndnF5bG9ybGFzdGxqcmV5Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1NTg5MDA5MiwiZXhwIjoyMDcxNDY2MDkyfQ.aZl3V0ooLsjxTQ5lnlH_PATG80XVgEgYVklPepb1vMA'
-);
+const supabaseUrl = process.env.VITE_SUPABASE_URL ||
+  (process.env.VITE_SUPABASE_PROJECT_ID ? `https://${process.env.VITE_SUPABASE_PROJECT_ID}.supabase.co` : '');
+const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error('Set a Supabase URL and public anon/publishable key in the environment.');
+}
+
+const supabase = createClient(supabaseUrl, supabaseKey);
 
 console.log('🚀 COMPLETE DATABASE SETUP SCRIPT');
 console.log('==================================');
