@@ -13,6 +13,7 @@ export function Footer() {
           <Link to="/simulation" className="hover:text-foreground">Simulation</Link>
           <span className="hidden sm:inline text-muted-foreground/40">|</span>
           <Link to="/about" className="hover:text-foreground">About</Link>
+          <Link to="/docs" className="hover:text-foreground">Docs</Link>
           <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
           <Link to="/contact" className="hover:text-foreground">Contact</Link>
         </nav>

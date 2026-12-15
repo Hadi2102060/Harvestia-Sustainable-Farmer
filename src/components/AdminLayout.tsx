@@ -16,6 +16,7 @@ import {
   User,
   Lightbulb,
   CalendarDays,
+  FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,7 @@ const ADMIN_NAV = [
   { title: 'Facts', to: '/admin/facts', icon: Lightbulb, end: false },
   { title: 'Crop Calendar', to: '/admin/crop-calendar', icon: CalendarDays, end: false },
   { title: 'System Health', to: '/admin/health', icon: Activity, end: false },
+  { title: 'Documentation', to: '/admin/docs', icon: FileText, end: false },
 ];
 
 export const AdminLayout: React.FC = () => {

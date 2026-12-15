@@ -21,7 +21,8 @@ import {
   Activity,
   ScanSearch,
   Users,
-  CalendarDays
+  CalendarDays,
+  FileText,
 } from "lucide-react"
 import { NavLink, useLocation } from "react-router-dom"
 import { useTranslation } from "react-i18next"
@@ -52,6 +53,7 @@ const getMainItems = (t: (key: string) => string) => [
   { title: t("nav.miniGames"), url: "/mini-games", icon: Gamepad2 },
   { title: t("nav.quizzes"), url: "/quizzes", icon: Brain },
   { title: t("nav.profile"), url: "/profile", icon: User },
+  { title: "Project Docs", url: "/docs", icon: FileText },
 ]
 
 const getQuickItems = (t: (key: string) => string) => [

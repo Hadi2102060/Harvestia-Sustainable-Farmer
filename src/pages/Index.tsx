@@ -367,7 +367,7 @@ const Index = () => {
       <SimulationPromo />
 
         {/* Live local conditions and soil moisture */}
-        <section ref={weatherRef} className="grid md:grid-cols-2 gap-4">
+        <section id="environmental-data" ref={weatherRef} className="grid md:grid-cols-2 gap-4 scroll-mt-24">
           <WeatherNow
             coords={coords}
             last={last}

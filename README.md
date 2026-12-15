@@ -6,6 +6,9 @@ Harvestia brings agricultural learning, interactive farming scenarios, environme
 
 **Project summary:** [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) · **NASA and simulation walkthrough:** [docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md)
 
+**AI prompt design:** [docs/PROMPT_USAGE.md](docs/PROMPT_USAGE.md)
+**Verified AI usage claims:** [docs/AI_USAGE_SUBMISSION.md](docs/AI_USAGE_SUBMISSION.md)
+
 ---
 
 ## Contents
@@ -55,6 +58,14 @@ Harvestia brings agricultural learning, interactive farming scenarios, environme
 - Site analytics with registered-user breakdown, recorded visitor/page-view counts, engagement metrics, and CSV export.
 - Per-user activity report views for available course progress, story progress, game scores, and certificates.
 - Admin profile and system health pages.
+
+### Live documentation
+
+- Public project documentation is available at `/docs`; its published content and last-updated time are read from Supabase.
+- Authorized administrators can manage drafts, team profiles, changelog entries, and publication windows at `/admin/docs`.
+- Apply `supabase/migrations/20261216040000_project_documentation.sql` after the existing admin/security migrations. Published content is stored separately from admin-only drafts under RLS; the public page stays unavailable until the migration and public read policy are active.
+- The seed schedule follows the supplied June 10–14 window in the next calendar year (2027, Dhaka time); an administrator can change it or clear the dates for continuous public access.
+- No screenshots, personal team profiles, adoption metrics, or performance claims are seeded unless verified and explicitly added by an administrator.
 
 Admin views require the corresponding Supabase schema, migrations, and database policies to be deployed. Counts describe records available in the configured database; they do not imply that a production deployment has already been configured.
 

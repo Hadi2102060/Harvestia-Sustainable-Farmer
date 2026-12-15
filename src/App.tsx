@@ -45,6 +45,8 @@ const CommunityForum = lazy(() => import('./pages/CommunityForum'));
 const CropCalendar = lazy(() => import('./pages/CropCalendar'));
 const LivestockGrazing = lazy(() => import('./pages/LivestockGrazing'));
 const FieldMapping = lazy(() => import('./pages/FieldMapping'));
+const Docs = lazy(() => import('./pages/Docs'));
+const DocumentationAdmin = lazy(() => import('./pages/admin/DocumentationAdmin'));
 
 import { useAuth } from "@/hooks/useAuth";
 import { useSiteVisit } from "@/hooks/useSiteVisit";
@@ -102,6 +104,7 @@ function AppContent() {
           <Route path="about" element={<About />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="contact" element={<Contact />} />
+          <Route path="docs" element={<Docs />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 
@@ -118,6 +121,7 @@ function AppContent() {
           <Route path="profile" element={<div />} />
           <Route path="analytics" element={<AnalyticsAdmin />} />
           <Route path="health" element={<AdminHealth />} />
+          <Route path="docs" element={<DocumentationAdmin />} />
         </Route>
       </Routes>
     </BrowserRouter>
