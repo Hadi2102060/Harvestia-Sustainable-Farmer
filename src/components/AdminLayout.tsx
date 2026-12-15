@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { NavLink, Outlet, useNavigate, Navigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   BookOpen,
@@ -20,10 +20,12 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
 
 const ADMIN_NAV = [
   { title: 'Overview', to: '/admin', icon: LayoutDashboard, end: true },
   { title: 'Users & Moderators', to: '/admin/users', icon: UserCog, end: false },
+  { title: 'Admin Profile', to: '/admin/profile', icon: User, end: false },
   { title: 'Site Analytics & Reports', to: '/admin/analytics', icon: BarChart3, end: false },
   { title: 'Course CRUD', to: '/admin/courses', icon: BookOpen, end: false },
   { title: 'Quiz CRUD', to: '/admin/quizzes', icon: Brain, end: false },
@@ -35,7 +37,30 @@ const ADMIN_NAV = [
 export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
-  const { user, profile } = useAuth();
+  const { user, profile, loading, isGuest } = useAuth();
+  const [authorized, setAuthorized] = useState(false);
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    if (loading) return () => { active = false };
+    if (!user || isGuest) {
+      setAuthorized(false);
+      setChecking(false);
+      return () => { active = false };
+    }
+    setChecking(true);
+    void supabase.rpc('is_admin').then(({ data, error }) => {
+      if (active) {
+        setAuthorized(!error && data === true);
+        setChecking(false);
+      }
+    });
+    return () => { active = false };
+  }, [user, loading, isGuest]);
+
+  if (loading || checking) return <div className="min-h-screen grid place-items-center">Verifying admin access…</div>;
+  if (!authorized) return <Navigate to={user ? '/' : '/auth?redirect=/admin'} replace />;
 
   const initials = profile?.display_name
     ? profile.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
@@ -138,7 +163,7 @@ export const AdminLayout: React.FC = () => {
             </Button>
             <button
               type="button"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate('/admin/profile')}
               className="flex items-center gap-2 rounded-full border bg-background px-2.5 py-1 hover:bg-muted transition-colors"
               title="View Profile"
             >
@@ -156,7 +181,15 @@ export const AdminLayout: React.FC = () => {
         </header>
 
         <main className="flex-1 w-full p-4 sm:p-6 overflow-x-hidden">
-          <Outlet />
+          {window.location.pathname === '/admin/profile' ? (
+            <div className="mx-auto max-w-2xl space-y-5">
+              <div><h2 className="text-2xl font-bold">Admin Profile</h2><p className="text-sm text-muted-foreground">Signed in administrator account</p></div>
+              <div className="rounded-xl border bg-card p-6 flex items-center gap-4">
+                <Avatar className="h-16 w-16"><AvatarImage src={profile?.avatar_url || undefined} /><AvatarFallback>{initials}</AvatarFallback></Avatar>
+                <div><p className="font-semibold">{profile?.display_name || user?.email?.split('@')[0] || 'Admin'}</p><p className="text-sm text-muted-foreground">{user?.email}</p><Badge className="mt-2">Administrator</Badge></div>
+              </div>
+            </div>
+          ) : <Outlet />}
         </main>
       </div>
     </div>

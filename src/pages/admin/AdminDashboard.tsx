@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { BookOpen, Brain, BookMarked, Users, Activity, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { useNavigate } from 'react-router-dom';
 
 interface AdminStats {
   courses: number;
@@ -22,6 +23,7 @@ export default function AdminDashboard() {
     profiles: 0,
   });
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
@@ -106,6 +108,14 @@ export default function AdminDashboard() {
           </Button>
         </Link>
       </div>
+
+      <Card className="border-emerald-500/30">
+        <CardHeader className="pb-2">
+          <CardDescription>Registered users</CardDescription>
+          <CardTitle className="text-3xl">{loading ? '—' : stats.profiles}</CardTitle>
+        </CardHeader>
+        <CardContent><Button variant="outline" onClick={() => navigate('/admin/users')}>Open user directory</Button></CardContent>
+      </Card>
 
       {/* Top KPI Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

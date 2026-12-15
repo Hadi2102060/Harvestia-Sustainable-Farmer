@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { UserCog, Search, Shield, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Link } from 'react-router-dom';
 
 interface ManagedUser {
   id: string;
@@ -28,6 +31,28 @@ export default function UsersAdmin() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const reportUserId = searchParams.get('user');
+  const [activity, setActivity] = useState<{ courses: Record<string, any>[]; stories: Record<string, any>[]; games: Record<string, any>[]; certificates: Record<string, any>[] }>({ courses: [], stories: [], games: [], certificates: [] });
+  const [activityError, setActivityError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!reportUserId) return;
+    let active = true;
+    void Promise.all([
+      (supabase as any).from('user_course_progress').select('course_id,progress,completed,started_at,completed_at,courses(title)').eq('user_id', reportUserId),
+      (supabase as any).from('user_story_progress').select('chapter_id,progress,status,completed,started_at,story_chapters(title)').eq('user_id', reportUserId),
+      (supabase as any).from('user_game_scores').select('game_id,score,high_score,times_played,last_played,mini_games(title)').eq('user_id', reportUserId),
+      (supabase as any).from('certificates').select('*').eq('user_id', reportUserId),
+    ]).then((results: any[]) => {
+      if (!active) return;
+      const failed = results.find(result => result.error);
+      setActivityError(failed?.error?.message ?? null);
+      setActivity({ courses: results[0].data ?? [], stories: results[1].data ?? [], games: results[2].data ?? [], certificates: results[3].data ?? [] });
+    });
+    return () => { active = false };
+  }, [reportUserId]);
 
   useEffect(() => {
     let active = true;
@@ -38,7 +63,8 @@ export default function UsersAdmin() {
           .from('profiles')
           .select('id, user_id, display_name, avatar_url, location, farm_type, role, user_type, level, experience_points, created_at')
           .order('created_at', { ascending: false });
-        if (!error && Array.isArray(data) && active) {
+        if (error) throw error;
+        if (Array.isArray(data) && active) {
           setUsers(
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             data.map((u: any) => ({
@@ -48,8 +74,8 @@ export default function UsersAdmin() {
             }))
           );
         }
-      } catch {
-        // ignore if columns not migrated yet
+      } catch (error) {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Could not load users. Apply the latest Supabase migrations and check admin role.');
       } finally {
         if (active) setLoading(false);
       }
@@ -166,6 +192,20 @@ export default function UsersAdmin() {
       </div>
 
       {/* Users List */}
+      {reportUserId && (
+        <Card>
+          <CardHeader>
+            <CardTitle>User Activity Report</CardTitle>
+            <CardDescription>{users.find(user => user.user_id === reportUserId)?.display_name || reportUserId}</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 md:grid-cols-2">
+            {activityError && <p role="alert" className="text-sm text-destructive md:col-span-2">Some activity reports could not load. {activityError} Apply the latest Supabase migrations.</p>}
+            <div><h3 className="font-semibold">Courses</h3>{activity.courses.map((row, i) => <p key={i} className="text-sm text-muted-foreground">{row.courses?.title || row.course_id} · {row.progress ?? 0}% · {row.completed ? 'Completed' : 'In progress'}</p>)}{!activity.courses.length && <p className="text-sm text-muted-foreground">No course activity</p>}</div>
+            <div><h3 className="font-semibold">Story / Game</h3>{activity.stories.map((row, i) => <p key={`s${i}`} className="text-sm text-muted-foreground">{row.story_chapters?.title || row.chapter_id} · {row.progress ?? 0}% · {row.status}</p>)}{activity.games.map((row, i) => <p key={`g${i}`} className="text-sm text-muted-foreground">{row.mini_games?.title || row.game_id} · {row.times_played ?? 0} plays · best {row.high_score ?? row.score}</p>)}{!activity.stories.length && !activity.games.length && <p className="text-sm text-muted-foreground">No story or game activity</p>}</div>
+            <div><h3 className="font-semibold">Certificates ({activity.certificates.length})</h3>{activity.certificates.map((row, i) => <p key={i} className="text-sm text-muted-foreground">{row.certificate_name || row.certificate_number || row.id} · {row.issued_date || 'Issued'}</p>)}</div>
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
@@ -173,7 +213,9 @@ export default function UsersAdmin() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {loading ? (
+            {loadError ? (
+              <p role="alert" className="text-sm text-destructive py-6 text-center">User list failed to load. {loadError}</p>
+            ) : loading ? (
             <p className="text-sm text-muted-foreground py-6 text-center">Loading users...</p>
           ) : filtered.length === 0 ? (
             <p className="text-sm text-muted-foreground py-6 text-center">No users found.</p>
@@ -207,6 +249,9 @@ export default function UsersAdmin() {
                     <div className="text-xs text-muted-foreground">
                       {u.location || 'No location'} • Level {u.level ?? 1} ({u.experience_points ?? 0} XP)
                     </div>
+                    <Button asChild variant="link" size="sm" className="h-auto p-0 text-xs">
+                      <Link to={`/admin/users?user=${u.user_id}`}>View activity report</Link>
+                    </Button>
                   </div>
                 </div>
 

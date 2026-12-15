@@ -17,6 +17,8 @@ interface SiteReport {
   certificates: number;
   forumPosts: number;
   reminders: number;
+  visitors: number;
+  pageViews: number;
 }
 
 export default function AnalyticsAdmin() {
@@ -32,6 +34,8 @@ export default function AnalyticsAdmin() {
     certificates: 0,
     forumPosts: 0,
     reminders: 0,
+    visitors: 0,
+    pageViews: 0,
   });
   const [loading, setLoading] = useState(true);
 
@@ -41,7 +45,7 @@ export default function AnalyticsAdmin() {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const db = supabase as any;
-        const [profilesRes, coursesRes, quizzesRes, attemptsRes, certsRes, postsRes, remRes] =
+        const [profilesRes, coursesRes, quizzesRes, attemptsRes, certsRes, postsRes, remRes, visitsRes, viewsRes] =
           await Promise.all([
             db.from('profiles').select('role, user_type, farm_type'),
             db.from('courses').select('id', { count: 'exact', head: true }),
@@ -50,9 +54,12 @@ export default function AnalyticsAdmin() {
             db.from('certificates').select('id', { count: 'exact', head: true }),
             db.from('community_posts').select('id', { count: 'exact', head: true }),
             db.from('crop_reminders').select('id', { count: 'exact', head: true }),
+            db.from('site_visits').select('visitor_id', { count: 'exact', head: true }),
+            db.from('site_visits').select('id', { count: 'exact', head: true }),
           ]);
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if (profilesRes?.error) throw profilesRes.error;
         const profiles: any[] = profilesRes?.data || [];
         const farmers = profiles.filter(
           (p) => (p.user_type || '').toLowerCase() === 'farmer' || (!p.user_type && !(p.farm_type || '').toLowerCase().includes('student'))
@@ -76,10 +83,12 @@ export default function AnalyticsAdmin() {
             certificates: certsRes?.count ?? 0,
             forumPosts: postsRes?.count ?? 0,
             reminders: remRes?.count ?? 0,
+            visitors: visitsRes?.count ?? 0,
+            pageViews: viewsRes?.count ?? 0,
           });
         }
-      } catch {
-        // ignore partial table errors
+      } catch (error) {
+        console.error('Could not load admin analytics', error);
       } finally {
         if (active) setLoading(false);
       }
@@ -96,6 +105,7 @@ export default function AnalyticsAdmin() {
     { name: 'Quiz Attempts', count: report.quizAttempts },
     { name: 'Certificates', count: report.certificates },
     { name: 'Forum Posts', count: report.forumPosts },
+    { name: 'Site Visitors', count: report.visitors },
   ];
 
   const exportCsv = () => {
@@ -112,6 +122,8 @@ export default function AnalyticsAdmin() {
       ['Certificates Issued', String(report.certificates)],
       ['Community Posts', String(report.forumPosts)],
       ['Crop Reminders', String(report.reminders)],
+      ['Unique Visitors', String(report.visitors)],
+      ['Page Views', String(report.pageViews)],
     ];
     const csv = rows.map((r) => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -146,11 +158,18 @@ export default function AnalyticsAdmin() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <Users className="h-4 w-4" /> Total Users / Visitors
+              <CardDescription className="flex items-center gap-1.5">
+              <Users className="h-4 w-4" /> Registered Users
             </CardDescription>
             <CardTitle className="text-3xl">{loading ? '—' : report.totalUsers}</CardTitle>
           </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Unique Site Visitors</CardDescription>
+            <CardTitle className="text-3xl">{loading ? '—' : report.visitors}</CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">{report.pageViews} recorded page views</CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">

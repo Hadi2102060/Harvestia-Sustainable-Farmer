@@ -32,7 +32,6 @@ import { useTranslation } from 'react-i18next'
 import { ScanSearch, CalendarDays, CloudSun } from 'lucide-react'
 import SoilMoistureNow from '@/components/SoilMoistureNow'
 import DataSources from '@/components/DataSources'
-import FarmLocationPicker from '@/components/FarmLocationPicker'
 import { useDashboardStats } from '@/hooks/useDashboardStats'
 import SimulationPromo from '@/components/SimulationPromo'
 
@@ -40,8 +39,6 @@ const Index = () => {
   const {
     coords,
     loading: locating,
-    source: locationSource,
-    setManualCoordinates,
   } = useGeolocationCoordinates()
   const {
     last,
@@ -349,13 +346,6 @@ const Index = () => {
 
       {/* Simulation Promo */}
       <SimulationPromo />
-
-        <FarmLocationPicker
-          coords={coords}
-          source={locationSource}
-          locating={locating}
-          onSave={setManualCoordinates}
-        />
 
         {/* Live local conditions and soil moisture */}
         <section ref={weatherRef} className="grid md:grid-cols-2 gap-4">

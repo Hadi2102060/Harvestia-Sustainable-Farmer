@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 const FARM_COORDINATES_STORAGE_KEY = 'harvestia.farm-coordinates'
+const DEFAULT_FARM_COORDINATES: Coordinates = { lat: 23.8103, lon: 90.4125 }
 
 export interface Coordinates {
   lat: number
@@ -51,9 +52,9 @@ function readSavedCoordinates(): Coordinates | null {
 export function useGeolocationCoordinates(enabled = true) {
   const [location, setLocation] = useState<LocationState>(() => {
     const saved = readSavedCoordinates()
-    return { coords: saved, source: saved ? 'manual' : null }
+    return { coords: saved ?? DEFAULT_FARM_COORDINATES, source: saved ? 'manual' : 'device' }
   })
-  const [loading, setLoading] = useState(enabled && !location.coords)
+  const [loading, setLoading] = useState(false)
   const manualOverride = useRef(location.source === 'manual')
 
   useEffect(() => {
@@ -88,7 +89,10 @@ export function useGeolocationCoordinates(enabled = true) {
         setLoading(false)
       },
       () => {
-        if (!cancelled && !manualOverride.current) setLoading(false)
+        if (!cancelled && !manualOverride.current) {
+          setLocation({ coords: DEFAULT_FARM_COORDINATES, source: 'device' })
+          setLoading(false)
+        }
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     )

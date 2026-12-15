@@ -45,11 +45,13 @@ const LivestockGrazing = lazy(() => import('./pages/LivestockGrazing'));
 const FieldMapping = lazy(() => import('./pages/FieldMapping'));
 
 import { useAuth } from "@/hooks/useAuth";
+import { useSiteVisit } from "@/hooks/useSiteVisit";
 // Debug overlay removed per request
 
 const queryClient = new QueryClient();
 
 function LayoutWrapper() {
+  useSiteVisit();
   return (
     <Layout>
       <Outlet />
@@ -109,6 +111,7 @@ function AppContent() {
           <Route path="stories" element={<StoryAdmin />} />
           <Route path="community" element={<CommunityAdmin />} />
           <Route path="users" element={<UsersAdmin />} />
+          <Route path="profile" element={<div />} />
           <Route path="analytics" element={<AnalyticsAdmin />} />
           <Route path="health" element={<AdminHealth />} />
         </Route>

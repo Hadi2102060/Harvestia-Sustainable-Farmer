@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
   Home,
   BookOpen,
@@ -19,7 +19,6 @@ import {
   Settings,
   Shield,
   Activity,
-  BookMarked,
   ScanSearch,
   Users,
   CalendarDays
@@ -41,7 +40,6 @@ import {
 } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/hooks/useAuth"
-import { useMemo } from "react"
 
 // Define navigation items
 const getMainItems = (t: (key: string) => string) => [
@@ -64,17 +62,6 @@ const getQuickItems = (t: (key: string) => string) => [
   { title: t("nav.myResults"), url: "/results", icon: BarChart2 },
 ]
 
-const adminItems = [
-  { title: "Admin Portal", url: "/admin", icon: LayoutDashboard },
-  { title: "Users & Moderators", url: "/admin/users", icon: Users },
-  { title: "Site Analytics", url: "/admin/analytics", icon: BarChart2 },
-  { title: "Quiz Admin", url: "/admin/quizzes", icon: Brain },
-  { title: "Course Admin", url: "/admin/courses", icon: Settings },
-  { title: "Story Admin", url: "/admin/stories", icon: BookMarked },
-  { title: "Community Admin", url: "/admin/community", icon: Users },
-  { title: "System Health", url: "/admin/health", icon: Activity },
-]
-
 export function AppSidebar() {
   const { state, toggleSidebar } = useSidebar()
   const location = useLocation()
@@ -87,15 +74,6 @@ export function AppSidebar() {
   // Get navigation items
   const mainItems = getMainItems(t)
   const quickItems = getQuickItems(t)
-
-  // Check if user is admin
-  const isAdmin = useMemo(() => {
-    if (!user || isGuest) return false
-    const allowRaw = (import.meta as unknown as { env: Record<string, string | undefined> }).env?.VITE_ADMIN_EMAILS
-    const allowList = (allowRaw || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-    const email = user.email?.toLowerCase() || ''
-    return allowList.length ? allowList.includes(email) : false
-  }, [user, isGuest])
 
   const isActive = (path: string) => currentPath === path
   const getNavCls = ({ isActive }: { isActive: boolean }) =>
@@ -161,32 +139,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* Admin Section - Only visible to admin users */}
-        {isAdmin && (
-          <SidebarGroup>
-            <SidebarGroupLabel className="text-xs uppercase text-sidebar-foreground/70">
-              <Shield className="h-4 w-4 mr-2" />
-              {!isCollapsed && "Admin Panel"}
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {adminItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton 
-                      asChild 
-                      className={getNavCls({ isActive: isActive(item.url) })}
-                    >
-                      <NavLink to={item.url}>
-                        <item.icon className="h-4 w-4" />
-                        {!isCollapsed && <span>{item.title}</span>}
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
 
         {!isCollapsed && (
           <div className="mt-auto p-4 border-t border-sidebar-border">
