@@ -48,6 +48,7 @@ const getMainItems = (t: (key: string) => string) => [
   { title: t("nav.dashboard"), url: "/", icon: Home },
   { title: t("nav.storyJourney"), url: "/story", icon: Map },
   { title: t("nav.simulation"), url: "/simulation", icon: FlaskConical },
+  { title: t("nav.fieldMapping"), url: "/field-mapping", icon: Map },
   { title: t("nav.courses"), url: "/courses", icon: BookOpen },
   { title: t("nav.miniGames"), url: "/mini-games", icon: Gamepad2 },
   { title: t("nav.quizzes"), url: "/quizzes", icon: Brain },

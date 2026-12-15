@@ -11,8 +11,8 @@ export const DataSources: React.FC = () => {
     },
     {
       title: 'NASA GIBS WMTS',
-      desc: 'NASA Global Imagery Browse Services reference. Current map layers are not sampled into the simulated outcomes.',
-      href: 'https://earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/global-imagery-browse-services-gibs'
+      desc: 'Live public map tiles for MODIS Terra NDVI and daytime land-surface temperature, SMAP L4 root-zone soil moisture, and GPM IMERG 30-minute precipitation. These are visual overlays, not numeric point retrievals; non-POWER charts remain labeled synthetic.',
+      href: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml'
     },
     {
       title: 'SMAP (Soil Moisture Active Passive)',

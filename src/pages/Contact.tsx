@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { Mail, MessageSquare, User } from 'lucide-react'
+import { Mail, MessageSquare, Phone, User } from 'lucide-react'
 
 export default function Contact() {
   const [name, setName] = useState('')
@@ -11,9 +11,11 @@ export default function Contact() {
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(false)
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    // For now, just simulate a send and show a simple confirmation
+    const subject = encodeURIComponent(`Harvestia message from ${name}`)
+    const body = encodeURIComponent(`${message}\n\nFrom: ${name}\nReply-to: ${email}`)
+    window.location.href = `mailto:harvestia06@gmail.com?subject=${subject}&body=${body}`
     setSent(true)
   }
 
@@ -23,6 +25,16 @@ export default function Contact() {
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Contact Us</h1>
         <p className="mt-2 text-sm md:text-base text-muted-foreground">We'd love to hear your thoughts and ideas</p>
       </div>
+      <div className="mb-6 flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm">
+        <a href="mailto:harvestia06@gmail.com" className="inline-flex items-center gap-2 text-primary hover:underline">
+          <Mail className="h-4 w-4" />
+          harvestia06@gmail.com
+        </a>
+        <a href="tel:+880164298324" className="inline-flex items-center gap-2 text-primary hover:underline">
+          <Phone className="h-4 w-4" />
+          01642948324
+        </a>
+      </div>
       <div className="grid md:grid-cols-2 gap-6 items-start">
         <Card className="animate-in fade-in slide-in-from-left-2">
           <CardHeader>
@@ -31,7 +43,7 @@ export default function Contact() {
           </CardHeader>
           <CardContent>
             {sent ? (
-              <div className="text-sm text-muted-foreground">Thanks! Your message has been received.</div>
+              <div className="text-sm text-muted-foreground">Your email app should open with a draft. Send it there to complete your message.</div>
             ) : (
               <form onSubmit={onSubmit} className="space-y-4">
                 <div className="relative">

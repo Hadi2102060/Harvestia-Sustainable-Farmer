@@ -17,6 +17,7 @@ interface LayerConfig {
   name: string
   type: 'nasa' | 'base'
   url?: string
+  maxZoom: number
   visible: boolean
   color: string
   description: string
@@ -45,40 +46,44 @@ const NASA_LAYERS: LayerConfig[] = [
     id: 'modis_ndvi',
     name: 'MODIS NDVI',
     type: 'nasa',
-    url: 'https://map1.vis.earthdata.nasa.gov/wmts-geo/1.0.0/MODIS_Terra_NDVI_8Day/default/{time}/EPSG4326_250m/{z}/{y}/{x}.png',
+    url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_NDVI_8Day/default/default/GoogleMapsCompatible_Level9/{z}/{y}/{x}.png',
+    maxZoom: 9,
     visible: false,
     color: 'hsl(var(--primary))',
-    description: 'Vegetation health and crop vigor',
+    description: 'Latest available 8-day vegetation index',
     opacity: 0.7
   },
   {
     id: 'smap_moisture',
     name: 'SMAP Soil Moisture',
     type: 'nasa',
-    url: 'https://map1.vis.earthdata.nasa.gov/wmts-geo/1.0.0/SMAP_L3_Passive_Soil_Moisture_Option3_RootZone/default/{time}/EPSG4326_25km/{z}/{y}/{x}.png',
+    url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/SMAP_L4_Analyzed_Root_Zone_Soil_Moisture/default/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png',
+    maxZoom: 6,
     visible: false,
     color: 'hsl(var(--accent))',
-    description: 'Root-zone soil moisture levels',
+    description: 'Latest available analyzed root-zone soil moisture',
     opacity: 0.7
   },
   {
     id: 'gpm_precipitation',
     name: 'GPM Precipitation',
     type: 'nasa',
-    url: 'https://map1.vis.earthdata.nasa.gov/wmts-geo/1.0.0/GPM_3IMERGHH_06_precipitation/default/{time}/EPSG4326_0.1deg/{z}/{y}/{x}.png',
+    url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate_30min/default/default/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png',
+    maxZoom: 6,
     visible: false,
     color: 'hsl(var(--secondary))',
-    description: 'Real-time precipitation data',
+    description: 'Latest available 30-minute precipitation estimate',
     opacity: 0.8
   },
   {
-    id: 'ecostress_et',
-    name: 'ECOSTRESS ET',
+    id: 'modis_land_surface_temp',
+    name: 'MODIS Land Surface Temperature',
     type: 'nasa',
-    url: 'https://map1.vis.earthdata.nasa.gov/wmts-geo/1.0.0/ECOSTRESS_L2_LSTE_PT_JPL/default/{time}/EPSG4326_70m/{z}/{y}/{x}.png',
+    url: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_Land_Surface_Temp_Day/default/default/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png',
+    maxZoom: 7,
     visible: false,
     color: 'hsl(var(--muted))',
-    description: 'Evapotranspiration and water stress',
+    description: 'Latest available daytime land-surface temperature',
     opacity: 0.6
   }
 ]
@@ -124,17 +129,14 @@ export const AgricultureMap: React.FC<AgricultureMapProps> = ({
     }
   }, [onLocationSelect])
 
-  // Generate today's date for NASA GIBS layers
-  const today = new Date().toISOString().split('T')[0]
-
   const deckLayers = layers
     .filter(layer => layer.visible && layer.type === 'nasa')
     .map(layer => 
       new TileLayer({
         id: layer.id,
-        data: layer.url?.replace('{time}', today),
-        minZoom: 1,
-        maxZoom: 10,
+        data: layer.url,
+        minZoom: 0,
+        maxZoom: layer.maxZoom,
         opacity: layer.opacity,
         renderSubLayers: (props) => {
           const rawBBox = props.tile.bbox as unknown
