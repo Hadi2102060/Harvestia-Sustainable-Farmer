@@ -224,7 +224,7 @@ export default function QuizAdmin() {
 
   if (!isAdmin) {
     return (
-      <div className="container py-8">
+      <div className="w-full py-2">
         <Card>
           <CardHeader>
             <CardTitle>Quiz Admin</CardTitle>
@@ -239,7 +239,7 @@ export default function QuizAdmin() {
   }
 
   return (
-    <div className="container py-6 space-y-6">
+    <div className="w-full space-y-6 py-2">
       
       {/* Quiz Statistics Overview */}
       <div className="grid md:grid-cols-4 gap-4">
@@ -277,6 +277,8 @@ export default function QuizAdmin() {
         </Card>
       </div>
 
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.1fr)]">
+      <div className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Create Quiz</CardTitle>
@@ -356,6 +358,8 @@ export default function QuizAdmin() {
         </CardContent>
       </Card>
 
+      </div>
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
@@ -366,7 +370,7 @@ export default function QuizAdmin() {
             {loading ? '🔄 Loading...' : '🔄 Refresh'}
           </Button>
         </CardHeader>
-        <CardContent>
+        <CardContent className="max-h-[78vh] overflow-y-auto">
           {loading && quizzes.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-2"></div>
@@ -423,6 +427,7 @@ export default function QuizAdmin() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

@@ -352,7 +352,7 @@ export default function CourseAdmin() {
 
   if (!isAdmin) {
     return (
-      <div className="container py-8">
+      <div className="w-full py-2">
         <Card>
           <CardHeader>
             <CardTitle>Course Admin</CardTitle>
@@ -367,7 +367,8 @@ export default function CourseAdmin() {
   }
 
   return (
-    <div className="container py-6 space-y-6">
+    <div className="w-full space-y-6 py-2">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.15fr)]">
       <Card>
         <CardHeader>
           <CardTitle>Create Course</CardTitle>
@@ -426,7 +427,7 @@ export default function CourseAdmin() {
           <CardTitle>Courses</CardTitle>
           <CardDescription>Manage existing courses</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="max-h-[75vh] space-y-3 overflow-y-auto">
           {courses.map(c => (
             <div key={c.id} className="border rounded-md p-3">
               {editingId === c.id ? (
@@ -498,6 +499,7 @@ export default function CourseAdmin() {
           ))}
         </CardContent>
       </Card>
+      </div>
 
       {/* Lessons Manager */}
       {selectedCourse && (

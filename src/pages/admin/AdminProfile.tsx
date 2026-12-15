@@ -133,12 +133,13 @@ export default function AdminProfile() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="w-full space-y-6 py-2">
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Admin Profile</h2>
         <p className="mt-1 text-sm text-muted-foreground">Update your administrator name, photo, and sign-in password.</p>
       </div>
 
+      <div className="grid items-start gap-6 xl:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><UserRound className="h-5 w-5" />Profile details</CardTitle>
@@ -180,6 +181,7 @@ export default function AdminProfile() {
           <div className="flex justify-end"><Button onClick={() => void changePassword()} disabled={changingPassword || !newPassword || !confirmPassword}>{changingPassword ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}Update password</Button></div>
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }

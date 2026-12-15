@@ -206,7 +206,7 @@ export default function AdminHealth() {
 
   if (!isAdmin) {
     return (
-      <div className="container py-8">
+      <div className="w-full py-2">
         <Card>
           <CardHeader>
             <CardTitle>System Health</CardTitle>
@@ -221,7 +221,7 @@ export default function AdminHealth() {
   }
 
   return (
-    <div className="container mx-auto p-6">
+    <div className="w-full space-y-6 py-2">
       <Card>
         <CardHeader>
           <CardTitle>System Health</CardTitle>

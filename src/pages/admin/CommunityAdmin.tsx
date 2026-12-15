@@ -173,6 +173,7 @@ export default function CommunityAdmin() {
         </div>
       </div>
 
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)]">
       {/* Create Official Post */}
       <Card>
         <CardHeader className="pb-3">
@@ -210,7 +211,7 @@ export default function CommunityAdmin() {
           <CardTitle className="text-base">All Posts ({filtered.length})</CardTitle>
           <CardDescription>Full moderator control over community content</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="max-h-[75vh] space-y-3 overflow-y-auto">
           {loading ? (
             <p className="text-sm text-muted-foreground py-6 text-center">Loading posts...</p>
           ) : filtered.length === 0 ? (
@@ -261,6 +262,7 @@ export default function CommunityAdmin() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

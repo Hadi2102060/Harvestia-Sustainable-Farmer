@@ -258,7 +258,7 @@ export default function DocumentationAdmin() {
   if (error && !row) return <Alert variant="destructive"><AlertTitle>Documentation editor unavailable</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div><div className="flex items-center gap-3"><div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FilePlus2 className="h-5 w-5" /></div><div><h2 className="text-2xl font-bold tracking-tight">Documentation Manager</h2><p className="text-sm text-muted-foreground">Edit the public project docs, team profiles, and release notes.</p></div></div></div>
         <div className="flex flex-wrap items-center gap-2"><Badge variant={state === 'published' ? 'default' : 'secondary'} className="capitalize">{state}</Badge><Button asChild variant="outline"><a href="/docs" target="_blank" rel="noreferrer">Preview public page <ExternalLink className="ml-2 h-4 w-4" /></a></Button></div>
