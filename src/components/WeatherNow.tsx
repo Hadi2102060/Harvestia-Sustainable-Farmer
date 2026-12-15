@@ -8,11 +8,12 @@ import { Loader2, MapPin, Sun, Wind, Thermometer, Droplets } from 'lucide-react'
 interface WeatherNowProps {
   coords: Coordinates | null
   last: LocalWeatherDay | null
+  solar: LocalWeatherDay | null
   loading: boolean
   error: string | null
 }
 
-export const WeatherNow: React.FC<WeatherNowProps> = ({ coords, last, loading, error }) => {
+export const WeatherNow: React.FC<WeatherNowProps> = ({ coords, last, solar, loading, error }) => {
 
   return (
     <Card>
@@ -68,8 +69,8 @@ export const WeatherNow: React.FC<WeatherNowProps> = ({ coords, last, loading, e
               <Sun className="h-4 w-4 text-yellow-500" />
               <div>
                 <div className="text-xs text-muted-foreground">Solar</div>
-                <div className="font-medium">{last.ALLSKY_SFC_SW_DWN ?? '—'} kWh/m²/day</div>
-                <div className="text-xs text-muted-foreground">{last.date}</div>
+                <div className="font-medium">{solar?.ALLSKY_SFC_SW_DWN ?? '—'} kWh/m²/day</div>
+                <div className="text-xs text-muted-foreground">{solar?.date ?? 'No recent value'}</div>
               </div>
             </div>
           </div>

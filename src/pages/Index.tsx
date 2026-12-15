@@ -141,6 +141,9 @@ const Index = () => {
     point => typeof point.moisture_percent === 'number' && point.moisture_percent > -900,
   ) ?? null
   const latestPrecipitation = precipitationSeries[precipitationSeries.length - 1] ?? null
+  const latestSolar = [...series].reverse().find(
+    day => typeof day.ALLSKY_SFC_SW_DWN === 'number' && day.ALLSKY_SFC_SW_DWN > -900,
+  ) ?? null
   const soilMoistureObservation = latestSoilMoisture && typeof latestSoilMoisture.moisture_percent === 'number'
     ? { date: latestSoilMoisture.date, value: latestSoilMoisture.moisture_percent }
     : null
@@ -368,6 +371,7 @@ const Index = () => {
           <WeatherNow
             coords={coords}
             last={last}
+            solar={latestSolar}
             loading={weatherLoading}
             error={weatherError ? String(weatherError) : null}
           />
