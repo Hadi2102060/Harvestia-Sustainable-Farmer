@@ -1,124 +1,156 @@
-# Harvestia: Project Summary
+# Harvestia — Project Summary
 
-## 1. Executive Overview
+## Executive overview
 
-Harvestia is a cross-platform (Web + Mobile) learning, simulation, and decision-support platform for sustainable agriculture. It blends educational content, satellite-driven insights, interactive simulations, and gamification to help users (students, farmers, enthusiasts) adopt climate‑smart farming practices.
+Harvestia is a sustainable agriculture learning and simulation platform for farmers, students, and people interested in agriculture. The web application combines structured learning, interactive farming scenarios, environmental data, and community tools. An Expo/React Native companion application is also included, with a smaller set of features than the web app.
 
-## 2. Core Value Propositions
+Harvestia is intended to help users understand and explore climate-smart farming practices. It is an educational product: its simulation outputs are simplified estimates, not field measurements, professional advice, or crop-yield forecasts.
 
-- Data-informed farming decisions using NASA & remote sensing sources.
-- Engaging learning pathways (Courses + Story Journey + Certifications).
-- Scenario-based crop & resource management simulation.
-- Gamified retention via achievements, mini-games, progress tracking.
+## Problem and approach
 
-## 3. Primary User Flows
+Climate variability, irregular rainfall, soil and water pressures, and limited access to practical learning can make agricultural decisions challenging. Learners may also find environmental datasets difficult to connect to everyday farming concepts.
 
-1. Onboard / Auth (email, guest, or later social) → dashboard modules.
-2. Explore dashboard insights (yield trends, weather, sustainability indicators).
-3. Consume learning content (courses) → earn certificates.
-4. Progress through Story Journey (chapter unlocking logic + data-driven tasks).
-5. Run Simulation (choose crop, location, soil, apply decisions, view outcomes).
-6. Use NASA Data visualizations to interpret environmental conditions.
-7. Play mini-games to reinforce concepts and earn XP.
-8. Track achievements & profile metrics.
+Harvestia addresses this learning gap by bringing lessons, quizzes, stories, simulations, weather and Earth-observation information, and interactive farm tools into a single platform. Users can learn concepts and explore hypothetical decisions in an educational setting.
 
-## 4. Feature Inventory (High-Level)
+## Users
 
-| Domain                  | Feature                            | Status (Web) | Planned (Mobile)      |
-| ----------------------- | ---------------------------------- | ------------ | --------------------- |
-| Auth & Session          | Email/guest + session persist      | ✅           | 🔄 (SessionContext)   |
-| Dashboard               | Metrics, charts, farming modules   | ✅           | 🔄                    |
-| Courses                 | Cards, progress, metadata          | ✅           | 🔄                    |
-| Story Journey           | Chapters + lock/progress           | ✅           | 🔄                    |
-| Simulation              | Weekly loop, decisions, outcomes   | ✅           | 🔄 (phased)           |
-| NASA Data               | NASA POWER fetch + synthetic demo charts | ✅     | 🔄 (more live sources planned) |
-| Mini-Games              | Listing + metadata                 | ✅           | 🔄                    |
-| Profile & Achievements  | Stats, badges, activity log        | ✅           | 🔄                    |
-| Certificates            | Listing / progress                 | ✅           | 🔄                    |
-| Supabase Edge Functions | `nasa-data`, `quiz-handler`        | ✅           | 🔄 (re-use)           |
+- Farmers and smallholder growers seeking accessible agricultural learning.
+- Students and agricultural trainees.
+- Teachers, extension workers, and people interested in sustainable farming.
+- Platform administrators managing learning content and reviewing available reports.
 
-Legend: ✅ implemented, 🔄 planned / in progress.
+## Product capabilities
 
-## 5. Technology Stack
+| Area | Current web capabilities |
+| --- | --- |
+| Dashboard | Farming modules, weather information, environmental indicators, and links to farm tools |
+| Learning | Course catalog, lessons, quizzes, and progress tracking |
+| Story journeys | Chapters, learning activities, and story progress |
+| Simulation | Crop and resource scenarios with simplified educational outcomes |
+| Earth observation | NASA POWER weather/agroclimate observations; live MODIS NDVI, SMAP L4 soil moisture, GPM IMERG Early, and NASA GIBS map layers |
+| Farming tools | Disease scanner, crop calendar/reminders, field mapping, livestock grazing, facts, and weather-related tools |
+| Games and motivation | Mini-games, game scores, achievements, XP, and progress views |
+| Profile and credentials | Profile, results, certificates, and public certificate verification |
+| Community | Forum posts and replies, with optional post images |
+| Administration | Separate `/admin/*` portal, content administration, user/role management, analytics, visitor/page-view counts, CSV export, and available per-user activity reports |
 
-- Frontend (Web): React + Vite + TypeScript + shadcn-ui + Tailwind + React Query + React Router.
-- Mobile: Expo (React Native) + React Navigation + TypeScript.
-- Data & Auth: Supabase (Postgres, Auth, Edge Functions, Storage).
-- Visualization: `recharts`, `deck.gl`, `maplibre-gl`, `react-map-gl`.
-- State/Data Fetch: React Query abstraction + custom hooks.
-- NASA POWER data is proxied through `nasa-data`; other NASA-labelled chart datasets are synthetic demos today.
+The repository also contains a mobile app with authentication, dashboard, courses, stories, simulation, games, profile, certificates, and related screens. Mobile coverage is not at parity with the web application.
 
-## 6. Architecture Overview
+## Main user journeys
 
-- `src/components`: Presentational + interactive UI components.
-- `src/pages`: Route-level containers orchestrating hooks + components.
-- `src/hooks`: Data + state abstractions (auth, NASA data, progress, quiz security).
-- `src/integrations/supabase`: Generated types + client setup.
-- `supabase/`: Migrations + edge functions for server logic.
-- `mobile/`: Parallel Expo app scaffold; will gradually mirror core flows.
+1. Sign in or use the available guest experience, then explore the dashboard.
+2. Browse courses and lessons, take quizzes, and review saved learning progress.
+3. Follow story chapters and explore sustainable agriculture topics.
+4. Try a farming simulation and compare hypothetical resource-management decisions.
+5. View weather and Earth-observation data for a selected location.
+6. Use farming tools, play mini-games, participate in the community, and review profile achievements or certificates.
+7. Administrators use the separate admin portal to manage available content and inspect user, activity, and site reports.
 
-Recommended future separation: `shared/` for pure logic (simulation engine, scoring, formatting) reused by web + mobile.
+## Data and interpretation
 
-## 7. Data Concerns & Extensibility
+- NASA POWER provides weather and agroclimate data through the `nasa-data` Supabase Edge Function.
+- The Edge Function also supports live MODIS NDVI, SMAP L4 soil moisture, and GPM IMERG Early precipitation retrievals; the map uses NASA GIBS imagery layers.
+- Some other NASA-labelled charts, unsupported sources, and fallback values use synthetic demonstration data. The application should identify these as demos rather than live satellite observations.
+- Simulation outputs use simplified educational rules. They are not validated agronomic predictions.
+- Visitor reporting records non-admin page visits using a persistent pseudonymous browser ID. This supports unique-visitor and page-view counts but is not a full traffic attribution or marketing analytics system.
+- User activity reports depend on records present in the configured Supabase database.
 
-- Supabase tables: story chapters, quiz data, user progress (implied — validate schema).
-- Edge functions keep server-only API keys out of client bundles and proxy NASA POWER requests.
-- Rate limiting, request validation, and six-hour caching protect the current proxy.
-- Introduce versioned simulation configs (e.g., `/configs/simulation/v1.json`).
+For data provenance, units, calculation examples, and the detailed distinction between data sources and simulation paths, see [docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md).
 
-## 8. Security & Compliance Notes
+## Technology and architecture
 
-- Keep public anon keys in environment variables; never bundle service-role or Gemini keys.
-- Enforce owner-scoped RLS and database admin-role checks; client-side email lists are not authorization.
-- Apply the latest security migration and verify RLS/function behavior against the deployed Supabase project.
-- See `docs/JUDGE_WALKTHROUGH.md` for data provenance, simulation calculations, and judge verification steps.
+### Web client
 
-## 9. Performance Considerations
+- React 18, TypeScript, Vite, and React Router.
+- Tailwind CSS, shadcn/ui, Radix UI, and Lucide icons.
+- TanStack Query for server-state patterns and Recharts for charts.
+- Deck.gl and MapLibre GL for geospatial visualization.
 
-- Lazy-load heavy visualization components (maps, charts) using dynamic imports.
-- Memoize computed simulation aggregates.
-- Batch network calls in React Query with proper stale times.
-- Consider Web Workers for simulation crunching in later phases.
+### Mobile client
 
-## 10. Mobile Rollout Phases
+- Expo SDK 51, React Native, TypeScript, and React Navigation.
+- Supabase client and AsyncStorage for backend connectivity and local session storage.
 
-1. Foundation: Auth + Dashboard summaries + read-only NASA previews.
-2. Learning: Courses + Story Journey lite.
-3. Interaction: Mini-games (native redesigned) + Achievements.
-4. Simulation (Mobile Optimized): Input wizard + summarized outcomes.
-5. Offline Mode: Cache course content + last NASA fetch snapshot.
+### Backend
 
-## 11. Roadmap (Suggested)
+- Supabase Auth, PostgreSQL, Row Level Security, Storage, and Edge Functions.
+- `nasa-data` for validated, rate-limited environmental-data requests and caching.
+- `crop-disease-vision` for image-based disease scanning when the function is deployed and configured.
 
-- Short Term (Weeks 1–2): Env cleanup, shared logic extraction, secure keys.
-- Mid Term (Weeks 3–6): Mobile feature parity (Courses, Story, basic NASA charts).
-- Long Term (6+ Weeks): Advanced simulation parity + offline + analytics dashboards.
+### Source layout
 
-## 12. KPIs / Success Metrics
+```text
+src/components/          Shared interface and feature components
+src/contexts/            Shared React contexts
+src/hooks/               Auth, progress, weather, data, and feature hooks
+src/integrations/        Supabase client and generated types
+src/pages/               Web route components, including admin pages
+src/shared/simulation/   Simulation types, calculations, and engine
+supabase/functions/      Edge Function source and shared helpers
+supabase/migrations/     Database schema and policy migrations
+mobile/                  Expo app source, screens, and configuration
+docs/                    Technical walkthroughs and project notes
+```
 
-- DAU & retention (web + mobile).
-- Course completion rate.
-- Simulation session length.
-- NASA data query success + latency.
-- Achievement unlock velocity.
+## Admin access and data protection
 
-## 13. Risks & Mitigations
+The `/admin/*` routes use the database `is_admin()` check in the admin layout. Protected data also requires correct Supabase Row Level Security policies. `VITE_ADMIN_EMAILS`, where referenced by some legacy content-admin pages, is only a client-side UI allow-list and must never be treated as authorization.
 
-| Risk                                  | Impact           | Mitigation                 |
-| ------------------------------------- | ---------------- | -------------------------- |
-| API quota / NASA latency              | Slow data panels | Cache + fallback           |
-| Mobile performance on low-end devices | Drop-off         | Progressive feature gating |
-| Unsecured keys                        | Data exposure    | Env var + edge proxy       |
-| Complex simulation logic coupling UI  | Hard to port     | Extract pure logic modules |
+The repository includes migrations for role fields, admin policies, visitor records, analytics, and user reports. A migration file being present does not mean that it has been applied to the deployed Supabase project. User and analytics screens may therefore be empty or unavailable until the target database has the expected tables, policies, data, and initial admin role.
 
-## 14. Immediate Action Items
+## Development commands
 
-- [ ] Remove hardcoded Supabase anon key from repo & rotate key.
-- [ ] Add `.env.example` for web + mobile.
-- [ ] Create `shared/` folder for simulation constants.
-- [ ] Add test harness for NASA function mocking.
-- [ ] Implement code generation script for Supabase types sync.
+From the repository root:
+
+```bash
+npm install
+npm run dev       # web development server
+npm run build     # production web bundle
+npm run preview   # preview the production bundle
+npm run lint      # ESLint
+npm test          # Vitest suite
+```
+
+For the mobile app:
+
+```bash
+cd mobile
+npm install
+npm start
+npm run typecheck
+```
+
+Available web scripts also include `npm run check:edge`, `npm run test:ui`, `npm run ladle`, `npm run ladle:build`, and `npm run typegen`.
+
+## Deployment prerequisites
+
+1. Configure web and/or mobile Supabase URL and public anon/publishable key.
+2. Review and apply the needed Supabase migrations to the target schema; compare existing production schema before applying.
+3. Deploy the required Edge Functions and set their server-side secrets in Supabase.
+4. Provision the initial admin role through a trusted database or dashboard process.
+5. Configure hosting and verify routes, authentication, RLS, storage, and Edge Functions using separate anonymous, user, and admin accounts.
+
+Never include a service-role key, NASA Earthdata token, or Gemini API key in frontend environment variables or source control. See [README.md](README.md) for the full setup guide and [docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md) for detailed production and security notes.
+
+## Current limitations and next steps
+
+- Bring mobile feature coverage closer to the web app.
+- Expand offline access to learning materials and cached observations.
+- Continue testing RLS and Edge Function behavior across anonymous, user, and administrator roles.
+- Improve consent-aware traffic reporting and clarify the limits of visitor counts.
+- Expand integration tests for database-backed learning, community, and admin workflows.
+- Keep demo datasets and simplified simulation assumptions clearly labelled in the interface and project demonstrations.
+
+## Success measures to consider
+
+- Course starts and completions.
+- Quiz participation and learning progress.
+- Returning learners and feature engagement.
+- Availability and response time of supported environmental-data requests.
+- Mobile feature adoption as parity improves.
+
+These are proposed measures; analytics availability depends on the deployed schema and tracking configuration.
 
 ---
 
-Prepared to complement a more user-friendly README. See `README.md` for onboarding details.
+This document summarizes the current repository implementation and its deployment dependencies. For installation and configuration, start with [README.md](README.md).

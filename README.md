@@ -1,241 +1,233 @@
-<div align="center">
+# Harvestia — Sustainable Farmer
 
-# 🌾 Harvestia: Sustainable Farmer
+> A climate-smart agriculture learning and simulation platform for farmers, students, and agricultural learners.
 
-Sustainable Agriculture • Simulation • NASA Data • Gamified Learning
+Harvestia brings agricultural learning, interactive farming scenarios, environmental data, and community tools together in one web application. A companion Expo/React Native application is also present in the repository. The project is designed to make sustainable farming concepts easier to explore; its simulation outputs are educational estimates and should not be treated as farm-specific forecasts or professional agronomic advice.
 
-</div>
-
----
-
-## 1. Overview
-
-Harvestia is a cross‑platform (Web + Mobile) learning and decision-support platform for sustainable agriculture. It combines NASA POWER observations, clearly labelled synthetic remote-sensing demos, interactive simulation, structured learning content, and gamification to help users explore climate‑smart practices.
-
-If you want a concise executive + technical snapshot, see `PROJECT_SUMMARY.md`.
+**Project summary:** [PROJECT_SUMMARY.md](PROJECT_SUMMARY.md) · **NASA and simulation walkthrough:** [docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md)
 
 ---
 
-## 2. Core Features
+## Contents
 
-| Category               | Feature                                              | Summary                                                            |
-| ---------------------- | ---------------------------------------------------- | ------------------------------------------------------------------ |
-| Dashboard              | Farming modules & KPIs                               | Crop yield trends, weather, sustainability stats                   |
-| Simulation             | Weekly crop + resource management                    | Choose crop, soil, location, make decisions, view outcomes         |
-| NASA Data              | NASA POWER live data + synthetic demo charts          | Agroclimate observations and clearly labelled illustrative series |
-| Learning               | Courses + progress + certificates                    | Structured curriculum with completion tracking                     |
-| Story Journey          | Chapter-based narrative                              | Unlock chapters, track story progress via Supabase                 |
-| Mini-Games             | Strategy / quiz / optimization                       | Reinforce learning with engagement loops                           |
-| Profile & Achievements | Badges, XP, activity feed                            | Motivation and retention mechanics                                 |
-| Auth & Session         | Supabase auth (persisted)                            | Email/anon sessions, ready for future providers                    |
-| Edge Functions         | `nasa-data`                                          | Secure backend logic + API proxying                                |
+- [What Harvestia includes](#what-harvestia-includes)
+- [Technology](#technology)
+- [Repository map](#repository-map)
+- [Run the web app](#run-the-web-app)
+- [Run the mobile app](#run-the-mobile-app)
+- [Environment configuration](#environment-configuration)
+- [Supabase setup](#supabase-setup)
+- [NASA data and simulations](#nasa-data-and-simulations)
+- [Admin portal and reporting](#admin-portal-and-reporting)
+- [Commands and checks](#commands-and-checks)
+- [Security and deployment notes](#security-and-deployment-notes)
+- [Known limits and roadmap](#known-limits-and-roadmap)
+- [Contributing and license](#contributing-and-license)
 
----
+## What Harvestia includes
 
-## 3. Tech Stack
+### Learning and progress
 
-**Web**: Vite, React 18, TypeScript, Tailwind CSS, shadcn-ui, React Router, React Query, recharts, deck.gl, maplibre-gl
+- Course catalog, course details, lessons, and completion tracking.
+- Quizzes and quiz attempts.
+- Chapter-based story journeys and chapter progress.
+- User profile, achievements, results, and certificates, including public certificate verification by code.
 
-**Mobile (in progress)**: Expo (React Native), React Navigation, TypeScript
+### Farming tools
 
-**Backend / Infra**: Supabase (Postgres, Auth, Edge Functions, Storage)
+- Agricultural dashboard with weather, environmental indicators, and farming modules.
+- Interactive crop and resource simulation.
+- NASA data visualizations and agricultural map layers.
+- Disease scanner, crop calendar and reminders, field mapping, and livestock grazing pages.
+- Facts and practical learning content.
 
-**Data & Visualization**: NASA POWER (proxied), synthetic remote-sensing demos, custom hooks, charts, geospatial layers
+### Community and engagement
 
-**Utilities**: lucide-react icons, embla-carousel, date-fns
+- Community forum with posts, replies, and optional post images.
+- Mini-games and recorded scores.
+- Responsive layouts, English/Bangla translation support, and dark/high-contrast interface options.
 
----
+### Administration
 
-## 4. Repository Structure
+- Separate `/admin/*` route group with its own full-width layout and sidebar.
+- Dashboard and content-management pages for courses, quizzes, stories, community posts, facts, and crop-calendar entries.
+- User directory with role and farmer/student type controls.
+- Site analytics with registered-user breakdown, recorded visitor/page-view counts, engagement metrics, and CSV export.
+- Per-user activity report views for available course progress, story progress, game scores, and certificates.
+- Admin profile and system health pages.
 
+Admin views require the corresponding Supabase schema, migrations, and database policies to be deployed. Counts describe records available in the configured database; they do not imply that a production deployment has already been configured.
+
+## Technology
+
+| Area | Technologies |
+| --- | --- |
+| Web | React 18, TypeScript, Vite, React Router |
+| UI | Tailwind CSS, shadcn/ui and Radix UI, Lucide |
+| Data fetching and charts | TanStack Query, Recharts |
+| Mapping | Deck.gl, MapLibre GL |
+| Backend | Supabase Auth, PostgreSQL, Row Level Security, Storage, Edge Functions |
+| Mobile app | Expo SDK 51, React Native, TypeScript, React Navigation |
+| Tests and quality | Vitest, Testing Library, ESLint, TypeScript |
+
+## Repository map
+
+```text
+src/
+  components/          Shared UI and feature components
+  contexts/            React contexts (including audio)
+  hooks/               Auth, progress, weather, NASA data, and feature hooks
+  integrations/         Supabase client and generated database types
+  pages/                Web routes, including pages/admin/
+  shared/simulation/    Reusable simulation types, calculations, and engine
+supabase/
+  functions/            nasa-data, crop-disease-vision, shared rate limiting
+  migrations/           Database schema, RLS, and feature migrations
+mobile/                 Expo React Native application and screens
+docs/                   Technical walkthroughs and project documentation
+public/                 Static assets, PWA manifest, and service worker
 ```
-supabase/              # SQL migrations + edge functions
-src/                   # Web application source
-    components/          # Reusable UI + feature components
-    pages/               # Route-level containers
-    hooks/               # Custom data & logic hooks
-    integrations/supabase# Generated types + client
-mobile/                # Expo React Native app scaffold
-PROJECT_SUMMARY.md     # Executive + technical overview
-```
 
-`shared/`: Added `src/shared/simulation` containing framework‑agnostic pure logic (types + engine) to be shared by web + mobile.
+## Run the web app
 
----
+### Requirements
 
-## 5. Environment Variables
+- Node.js and npm (use a currently supported Node.js LTS release).
+- A Supabase project for authentication and database-backed features.
 
-Create a `.env` (web) and `.env.local` or `.env` (mobile) with:
-
-```
-# Web (Vite) – prefix required
-VITE_SUPABASE_URL=...
-VITE_SUPABASE_ANON_KEY=...
-
-# Optional alias used by code if present
-VITE_SUPABASE_PUBLISHABLE_KEY=...
-
-# Comma-separated admin emails to show the Admin UI route (not server authorization)
-VITE_ADMIN_EMAILS=...
-
-# Mobile (Expo) – PUBLIC prefix for exposure
-EXPO_PUBLIC_SUPABASE_URL=...
-EXPO_PUBLIC_SUPABASE_ANON_KEY=...
-```
-
-Never commit service-role or third-party API keys. Supabase anon/publishable keys are public client identifiers; RLS and function authorization are the security boundary. Rotate any credentials that were exposed in Git history according to the provider's rotation guidance.
-
----
-
-## 6. Setup & Installation
-
-### Web App
+### Install and start
 
 ```bash
-git clone <REPO_URL>
+git clone <REPOSITORY_URL>
 cd Harvestia-Sustainable-Farmer
 npm install
-cp .env.example .env  # then fill values
+```
+
+Create a local `.env` file using `.env.example` as a reference, then configure the Supabase URL and public anon/publishable key. Start the Vite development server:
+
+```bash
 npm run dev
 ```
 
-### Mobile (Expo)
+Vite prints the local URL in the terminal. Some pages can render without every optional integration, but authentication, saved progress, community, and admin reports require a configured Supabase project and the relevant database setup.
+
+## Run the mobile app
+
+The repository contains an Expo application with authentication, dashboard, learning, profile, results, simulation, games, and other screens. Its feature coverage is not identical to the web application.
 
 ```bash
 cd mobile
 npm install
-cp .env.example .env
+```
+
+Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in the mobile environment, then run:
+
+```bash
 npm start
 ```
 
-Use Expo Go or an emulator to preview.
+Use the Expo terminal instructions to open the project in Expo Go or an emulator. The mobile package also provides `npm run typecheck`.
 
----
+## Environment configuration
 
-## 7. Development Workflow
+### Web (`.env` at the repository root)
 
-1. Branch naming: `feature/<name>` or `fix/<name>`
-2. Run `npm run lint` before committing
-3. Keep hooks pure; side effects inside `useEffect`/service wrappers
-4. Prefer React Query for async data
-5. Use edge functions for any external API that needs protection
+```dotenv
+VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<public-anon-or-publishable-key>
 
-Recommended future scripts:
-
-```
-npm run typegen   # (planned) regenerate Supabase types
-npm run test      # (planned) run unit tests
+# Optional: used by some legacy/admin content screens as a UI allow-list.
+VITE_ADMIN_EMAILS=admin@example.com
 ```
 
----
+The client can also use the optional `VITE_SUPABASE_PUBLISHABLE_KEY` or project-ID configuration supported by the Supabase client setup. Check [`.env.example`](.env.example) for the current template.
 
-## Admin Setup (Quiz CRUD)
+### Mobile (`mobile/.env`)
 
-The Admin UI at `/admin/quiz` uses `VITE_ADMIN_EMAILS` as a client-side visibility gate only. It is not an authorization boundary: database RLS policies must enforce every admin read and write.
-
-1. Optionally set a client-side UI allowlist in `.env`:
-
-```
-VITE_ADMIN_EMAILS="admin1@example.com,admin2@example.com"
+```dotenv
+EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<public-anon-or-publishable-key>
 ```
 
-2. Apply the latest Supabase migrations. Grant the initial admin role only through a trusted Supabase dashboard or server-side database connection.
+Only public client configuration belongs in Vite `VITE_*` or Expo `EXPO_PUBLIC_*` variables. Never put a Supabase service-role key, NASA Earthdata token, or Gemini API key in either client environment.
 
-The repository does not currently contain an `admin-quiz` Edge Function. Quiz and profile operations use the signed-in client and database RLS; never put a service-role key in the browser or mobile app.
+## Supabase setup
 
----
+1. Create a Supabase project and configure the authentication provider(s) used by the app.
+2. Add the project URL and public anon/publishable key to the web and/or mobile environment.
+3. Review the SQL in `supabase/migrations/` against the target database, then apply the required migrations in order using the Supabase CLI or SQL editor. Migrations define features including profiles, learning progress, community, crop calendar, admin roles, visitor tracking, and security policies.
+4. Deploy the Edge Functions required by the features you plan to use:
 
-## 8. Simulation Module (High-Level)
+   ```bash
+   supabase functions deploy nasa-data
+   supabase functions deploy crop-disease-vision
+   ```
 
-State tracks: mode, crop, soil, location, week, budget, decisions, outcomes. Extend by extracting pure calculation helpers (e.g., yield model, moisture balance) into `shared/simulation/` for reuse.
+5. Configure function secrets in Supabase when required. NASA Earthdata and Gemini credentials must remain server-side. Review `supabase/config.toml` for function JWT settings and the function source for required secrets.
+6. Create or promote the first administrator through a trusted database/dashboard procedure. Do not make a user an administrator by exposing a service key or trusting a browser-side email list.
+7. Test access using separate anonymous, regular-user, and administrator accounts before production use.
 
-Planned Enhancements:
+Migration files are the source-controlled schema history, but their presence in this repository does **not** prove that they have been applied to a hosted Supabase project. Review the production database before applying migrations, especially where it already has manually created tables or policies.
 
-- Deterministic seed-based scenarios
-- Constraint validation (budget / resource caps)
-- Performance profiling with memoized selectors
+## NASA data and simulations
 
----
+The `nasa-data` Edge Function provides NASA POWER weather/agroclimate observations and supports live MODIS NDVI, SMAP L4 soil-moisture, and GPM IMERG Early precipitation retrievals. Requests are validated and rate-limited; NASA credentials needed by Earthdata-backed products are held by the function, and successful data can be cached in Supabase. The map also uses NASA GIBS imagery layers.
 
-## 9. NASA Data Integration
+Not every visualization represents a live satellite retrieval. Other NASA-labelled demo series, fallback values, and unsupported products may be synthetic. Check the source badges in the interface and [the data walkthrough](docs/JUDGE_WALKTHROUGH.md) for product names, processing details, units, and current limitations.
 
-- The web client first checks the public, non-user-specific `nasa_data_cache`, then calls the Supabase Edge Function `nasa-data`.
-- NASA POWER daily agroclimate observations are fetched from NASA's API by the Edge Function and cached for six hours.
-- MODIS, SMAP, GISS, OCO-2, Landsat, and other non-POWER responses are synthetic demo data in the current Edge Function; they are not live satellite retrievals.
-- `NASADataVisualization` renders those synthetic series as charts. `NASAPowerChart` renders NASA POWER variables for the selected coordinates.
-- Hooks (`useNASAData`) expose loading and error states. Development fallback data is also synthetic and should be identified as such.
+The farming simulation is an educational model. Its values are simplified estimates and should not be represented as field measurements, guaranteed yields, forecasts, or crop-specific recommendations. The walkthrough documents the calculation paths and distinguishes the screen simulation from the shared simulation engine.
 
-Future:
+## Admin portal and reporting
 
-- Local caching layer (React Query cache hydration)
-- Rate limiting & fallback dummy dataset
-- Expand parameterization (date ranges, bounding boxes)
+The administration portal is served under `/admin`. Its layout checks the signed-in account using the database `is_admin()` function. Database Row Level Security is the real authorization boundary for protected data. The `VITE_ADMIN_EMAILS` variable is a client-side visibility gate used by some legacy content screens; it is not a substitute for database authorization and may need to be aligned with the admin role setup.
 
----
+User, analytics, visitor, and activity-report screens depend on the relevant migrations and RLS policies being active. Visitor tracking records page paths outside `/admin` using a persistent pseudonymous browser visitor ID. These records support unique visitor and page-view counts; they are not a full analytics product and do not identify a person's real-world identity. Individual activity reports can only show activities represented in the connected database tables.
 
-## 10. Mobile Parity Roadmap
+## Commands and checks
 
-| Phase | Scope                                          |
-| ----- | ---------------------------------------------- |
-| 1     | Auth + Dashboard snapshots                     |
-| 2     | Courses + Story Journey (read-only)            |
-| 3     | Mini-games + Achievements                      |
-| 4     | Simplified Simulation input & result summary   |
-| 5     | Offline caching (courses + last NASA snapshot) |
+From the repository root:
 
----
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the web development server |
+| `npm run build` | Create the production web build in `dist/` |
+| `npm run preview` | Preview the built web application locally |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run the Vitest test suite once |
+| `npm run test:ui` | Run Vitest in watch/UI mode |
+| `npm run check:edge` | Run the Edge Function health/check script |
+| `npm run ladle` | Start the component workshop |
+| `npm run typegen` | Run the repository's Supabase type-generation script |
 
-## 11. Testing Strategy (Planned)
+Run checks appropriate to your change before opening a pull request. No current test results are implied by this README.
 
-- Unit: hooks (auth, NASA, simulation math)
-- Integration: page flows (auth → dashboard → course)
-- Edge Functions: contract tests using mocked NASA responses
-- Visual: Storybook or Ladle (future) for component states
+## Security and deployment notes
 
----
+- Keep user-owned records protected by owner-scoped RLS policies.
+- Enforce admin permissions in database policies and trusted server/database functions. A frontend check alone cannot protect data.
+- Treat anon/publishable keys as public identifiers; restrict what they can access with RLS.
+- Store service-role, NASA Earthdata, and Gemini credentials as server-side Supabase secrets.
+- The web app includes PWA assets and deployment configuration, but a successful local build does not itself configure hosting, Supabase migrations, domains, or secrets.
+- For security and production verification details, read [docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md).
 
-## 12. Performance Notes
+## Known limits and roadmap
 
-- Dynamic import heavy map/chart components
-- Use stable key partitioning in React Query
-- Memoize expensive derived stats in simulation
-- Consider Web Worker / Off-main-thread for heavier calculations
+- The mobile app is an active companion scaffold and does not yet mirror every web feature or admin capability.
+- Visitor reports are based on app-recorded page visits, not a complete traffic attribution or marketing analytics system.
+- User reports are limited to activity stored by the configured schema; missing data or unapplied migrations can result in empty reports.
+- Additional opportunities include expanding mobile feature parity, offline learning, richer consent-aware analytics, and improving automated integration coverage for Supabase policies and Edge Functions.
 
----
+## Contributing
 
-## 13. Security & Compliance
+1. Create a feature branch, for example `feature/course-improvements` or `fix/visitor-tracking`.
+2. Keep reusable business logic independent of presentation where practical; simulation logic belongs in `src/shared/simulation/`.
+3. Update documentation when routes, environment variables, schema, or data behavior change.
+4. Run relevant lint, type, build, and test checks and describe the results accurately in your pull request.
 
-- User-owned rows must be scoped by `auth.uid()` in RLS. Admin access is enforced by database role checks; client email allowlists are UX-only.
-- Public Supabase anon/publishable keys are intended for clients; service-role and third-party API keys remain server-only.
-- Edge Functions validate request shape, cap payloads, and apply server-side rate limits. Deploy the migrations and function configuration before relying on these controls.
-- See [Judge Walkthrough](docs/JUDGE_WALKTHROUGH.md) for the NASA data flow, a reproducible simulation calculation, and the security review/deployment checklist.
+## License
 
----
-
-## 14. Contributing
-
-Contributions welcome! If adding domain logic, aim for framework-agnostic modules placed (future) under `shared/`. Submit PRs with a concise description + screenshots (if UI).
-
----
-
-## 15. License
-
-MIT License. See `LICENSE`.
+This project is distributed under the MIT License. See [LICENSE](LICENSE).
 
 ---
 
-## 16. Attribution & Inspiration
-
-Uses open satellite data concepts (NASA / remote sensing). All data usage should respect respective API terms.
-
----
-
-## 17. Quote
-
-> “The ultimate goal of farming is not the growing of crops, but the cultivation and perfection of human beings.” — Masanobu Fukuoka
-
----
-
-For strategic overview: read `PROJECT_SUMMARY.md`.
-
-Happy building 🌱
+Built to support sustainable agriculture learning. 🌱
