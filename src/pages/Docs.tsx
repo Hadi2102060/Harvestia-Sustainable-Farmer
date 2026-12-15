@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, CircleDot, Download, ExternalLink, FileText, FlaskConical, Leaf, Loader2, Mail, Map, Printer, Satellite, Search, Share2, ShieldCheck, Sparkles, Sprout } from 'lucide-react'
+import { ArrowDown, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, CircleDot, Download, ExternalLink, FileText, FlaskConical, Leaf, Loader2, Mail, Map, Printer, Satellite, Share2, ShieldCheck, Sparkles, Sprout } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -108,7 +108,6 @@ export default function Docs() {
   const [content, setContent] = useState<ProjectDocumentationContent | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
 
   useEffect(() => {
     let active = true
@@ -132,14 +131,7 @@ export default function Docs() {
     return () => { active = false }
   }, [])
 
-  const sections = useMemo(() => content?.sections ?? [], [content])
-  const visibleSections = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    if (!term) return sections
-    return sections.filter((section) => `${section.title} ${section.body}`.toLowerCase().includes(term)
-      || (section.id === 'team' && content?.team.some((member) => `${member.name} ${member.role} ${member.contribution}`.toLowerCase().includes(term)))
-      || (section.id === 'changelog' && content?.changelog.some((entry) => `${entry.title} ${entry.summary}`.toLowerCase().includes(term))))
-  }, [sections, search, content])
+  const sections = content?.sections ?? []
   const publicationActive = record ? isPublicationActive(record.is_published, record.publish_at, record.unpublish_at) : false
 
   const downloadMarkdown = () => {
@@ -210,24 +202,8 @@ export default function Docs() {
       </section>
 
       <div className="w-full space-y-8 px-4 py-8 sm:px-6 lg:px-10 lg:py-12 2xl:px-14">
-        <div className="sticky top-16 z-20 rounded-2xl border bg-background/95 p-3 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-            <label className="relative block w-full shrink-0 xl:w-72">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <input aria-label="Search documentation" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search documentation" className="h-10 w-full rounded-lg border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-            </label>
-            <nav aria-label="Documentation sections" className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 xl:pb-0">
-              {visibleSections.map((section) => (
-                <a key={section.id} href={`#${section.id}`} className="block shrink-0 rounded-full border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-muted hover:text-foreground sm:text-sm">
-                  {section.title}
-                </a>
-              ))}
-            </nav>
-          </div>
-        </div>
-
         <div className="min-w-0 space-y-8">
-          {visibleSections.map((section) => {
+          {sections.map((section) => {
             const Icon = sectionIcons[section.id] ?? FileText
             const status = statusLabels[section.status]
             return (
@@ -297,7 +273,7 @@ export default function Docs() {
               </section>
             )
           })}
-          {!visibleSections.length && <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No documentation sections match “{search}”.</CardContent></Card>}
+          {!sections.length && <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No documentation sections have been published yet.</CardContent></Card>}
         </div>
       </div>
 

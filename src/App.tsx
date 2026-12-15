@@ -79,6 +79,7 @@ function AppContent() {
       <Routes>
         <Route path="/auth" element={<Auth />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/docs" element={<Docs />} />
         <Route path="/" element={<LayoutWrapper />}>
           <Route index element={<Index />} />
           <Route path="story" element={<StoryList />} />
@@ -104,7 +105,6 @@ function AppContent() {
           <Route path="about" element={<About />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="contact" element={<Contact />} />
-          <Route path="docs" element={<Docs />} />
           <Route path="*" element={<NotFound />} />
         </Route>
 
