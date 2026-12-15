@@ -47,7 +47,9 @@ export type Database = {
       courses: {
         Row: {
           certificate: boolean | null
+          certificate_template: string | null
           created_at: string
+          cover_image: string | null
           description: string | null
           difficulty: string | null
           duration: string | null
@@ -57,11 +59,15 @@ export type Database = {
           quick_facts: string[] | null
           rating: number | null
           students_count: number | null
+          tags: string[] | null
           title: string
+          track: string | null
         }
         Insert: {
           certificate?: boolean | null
+          certificate_template?: string | null
           created_at?: string
+          cover_image?: string | null
           description?: string | null
           difficulty?: string | null
           duration?: string | null
@@ -71,11 +77,15 @@ export type Database = {
           quick_facts?: string[] | null
           rating?: number | null
           students_count?: number | null
+          tags?: string[] | null
           title: string
+          track?: string | null
         }
         Update: {
           certificate?: boolean | null
+          certificate_template?: string | null
           created_at?: string
+          cover_image?: string | null
           description?: string | null
           difficulty?: string | null
           duration?: string | null
@@ -85,7 +95,9 @@ export type Database = {
           quick_facts?: string[] | null
           rating?: number | null
           students_count?: number | null
+          tags?: string[] | null
           title?: string
+          track?: string | null
         }
         Relationships: []
       }

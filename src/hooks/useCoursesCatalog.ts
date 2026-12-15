@@ -14,6 +14,9 @@ type DbCourse = {
   certificate: boolean | null
   lessons_count: number | null
   quick_facts?: string[] | null
+  cover_image?: string | null
+  track?: Course['track'] | null
+  tags?: string[] | null
 }
 
 function hasSupabaseEnv() {
@@ -45,6 +48,9 @@ function mapDbToUi(row: DbCourse): Course {
     students: Number(row.students_count ?? 0),
     certificate: !!row.certificate,
     lessons: synthesizeLessons(row.lessons_count),
+    coverImage: row.cover_image || undefined,
+    track: row.track || undefined,
+    tags: row.tags || [],
   }
 }
 
@@ -72,7 +78,7 @@ export function useCoursesCatalog(): UseCoursesCatalogResult {
     try {
       const { data, error } = await supabase
         .from('courses')
-        .select('id,title,description,instructor,duration,difficulty,rating,students_count,certificate,lessons_count,quick_facts')
+        .select('id,title,description,instructor,duration,difficulty,rating,students_count,certificate,lessons_count,quick_facts,cover_image,track,tags')
         .order('created_at', { ascending: true })
 
       if (error) throw error
