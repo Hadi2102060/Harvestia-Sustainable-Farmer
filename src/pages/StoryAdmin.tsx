@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -471,7 +471,7 @@ export default function StoryAdmin() {
 
   if (checkingAdmin) {
     return (
-      <div className="container py-6">
+      <div className="w-full py-2">
         <div className="flex items-center justify-center min-h-[400px]">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
@@ -487,7 +487,7 @@ export default function StoryAdmin() {
   }
 
   return (
-    <div className="container py-6">
+    <div className="w-full space-y-6 py-2">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <Button variant="ghost" size="sm" onClick={() => navigate('/')} className="mb-2">
@@ -499,10 +499,6 @@ export default function StoryAdmin() {
             Manage stories and their chapters
           </p>
         </div>
-        <Button onClick={() => handleOpenStoryDialog()}>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Story
-        </Button>
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -518,6 +514,14 @@ export default function StoryAdmin() {
         </TabsList>
 
         <TabsContent value="stories">
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(280px,0.7fr)_minmax(0,1.3fr)]">
+          <Card>
+            <CardHeader><CardTitle>Story editor</CardTitle><CardDescription>Create a story or choose one from the list to edit its details.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">Stories include a description, cover image, difficulty, estimated time, and publication status.</p>
+              <Button className="w-full" onClick={() => handleOpenStoryDialog()}><Plus className="mr-2 h-4 w-4" />Add Story</Button>
+            </CardContent>
+          </Card>
           <Card className="p-6">
             {loading ? (
               <div className="text-center py-8">Loading...</div>
@@ -585,9 +589,20 @@ export default function StoryAdmin() {
               </Table>
             )}
           </Card>
+          </div>
         </TabsContent>
 
         <TabsContent value="chapters">
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(280px,0.7fr)_minmax(0,1.3fr)]">
+          <Card>
+            <CardHeader><CardTitle>Chapter editor</CardTitle><CardDescription>Select a story, then add or edit its learning chapters.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              {!selectedStoryId ? <p className="text-sm text-muted-foreground">Create a story first to manage chapters.</p> : <>
+                <div className="space-y-2"><Label>Select Story</Label><Select value={selectedStoryId} onValueChange={setSelectedStoryId}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{stories.map(story => <SelectItem key={story.id} value={story.id}>{story.title}</SelectItem>)}</SelectContent></Select></div>
+                <Button className="w-full" onClick={() => handleOpenChapterDialog()}><Plus className="mr-2 h-4 w-4" />Add Chapter</Button>
+              </>}
+            </CardContent>
+          </Card>
           <Card className="p-6">
             {!selectedStoryId ? (
               <div className="text-center py-8 text-muted-foreground">
@@ -595,28 +610,6 @@ export default function StoryAdmin() {
               </div>
             ) : (
               <div>
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex-1">
-                    <Label>Select Story</Label>
-                    <Select value={selectedStoryId} onValueChange={setSelectedStoryId}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {stories.map(story => (
-                          <SelectItem key={story.id} value={story.id}>
-                            {story.title}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button onClick={() => handleOpenChapterDialog()} className="ml-4">
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Chapter
-                  </Button>
-                </div>
-
                 {loading ? (
                   <div className="text-center py-8">Loading chapters...</div>
                 ) : chapters.length === 0 ? (
@@ -675,6 +668,7 @@ export default function StoryAdmin() {
               </div>
             )}
           </Card>
+          </div>
         </TabsContent>
       </Tabs>
 
