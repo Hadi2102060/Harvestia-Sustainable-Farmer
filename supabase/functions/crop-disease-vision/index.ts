@@ -163,11 +163,7 @@ Return ONLY a valid JSON object with these exact keys (no markdown fences):
   "prevention": "string"
 }`;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
-    const geminiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+    const generationBody = JSON.stringify({
         contents: [
           {
             parts: [
@@ -185,11 +181,34 @@ Return ONLY a valid JSON object with these exact keys (no markdown fences):
           temperature: 0.2,
           responseMimeType: 'application/json',
         },
-      }),
     });
+    const requestGemini = (model: string) => fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: generationBody,
+      },
+    );
+    let model = 'gemini-3.8-flash';
+    let geminiRes = await requestGemini(model);
+    if (geminiRes.status === 503) {
+      model = 'gemini-3.6-flash';
+      geminiRes = await requestGemini(model);
+    }
 
     if (!geminiRes.ok) {
-      console.error('Gemini image analysis failed', geminiRes.status);
+      let geminiErrorMessage = 'No error details returned.';
+      try {
+        const errorBody = await geminiRes.json();
+        const message = errorBody?.error?.message;
+        if (typeof message === 'string') {
+          geminiErrorMessage = message.replaceAll(apiKey, '[redacted]').slice(0, 300);
+        }
+      } catch {
+        // Keep the generic message if Gemini did not return JSON.
+      }
+      console.error('Gemini image analysis failed', model, geminiRes.status, geminiErrorMessage);
       return new Response(
         JSON.stringify({ error: 'Crop image analysis failed.' }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -200,7 +219,7 @@ Return ONLY a valid JSON object with these exact keys (no markdown fences):
     const rawText = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
 
-    return new Response(JSON.stringify({ source: 'gemini-vision', diagnosis: parsed }), {
+    return new Response(JSON.stringify({ source: 'gemini-vision', model, diagnosis: parsed }), {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
