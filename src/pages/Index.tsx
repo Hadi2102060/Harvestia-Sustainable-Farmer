@@ -46,7 +46,7 @@ const Index = () => {
     loading: weatherLoading,
     error: weatherError,
     refresh: refreshWeather,
-  } = useLocalWeather(coords)
+  } = useLocalWeather(coords, locating)
   const { courseProgress, storyProgress } = useUserProgress()
   const { fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData } = useNASAData()
   
@@ -94,7 +94,7 @@ const Index = () => {
       setNdviSeries([])
       setSoilMoistureSeries([])
       setPrecipitationSeries([])
-      if (!coords) {
+      if (!coords || locating) {
         setSatelliteLoading(false)
         return
       }
@@ -119,7 +119,7 @@ const Index = () => {
     }
     void run()
     return () => { cancelled = true }
-  }, [coords, fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData, satelliteRefresh])
+  }, [coords, locating, fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData, satelliteRefresh])
 
   const latestSoilMoisture = [...soilMoistureSeries].reverse().find(
     point => typeof point.moisture_percent === 'number' && point.moisture_percent > -900,

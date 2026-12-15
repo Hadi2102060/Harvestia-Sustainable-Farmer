@@ -91,7 +91,7 @@ export default function NASADataVisualization({ dataType, location = "global", t
     let mounted = true
     const load = async () => {
       setNasaData(null)
-      if (needsCoordinates && !coords) return
+      if (needsCoordinates && (locating || !coords)) return
       const d = await fetchNASAData({
         dataType,
         location,
@@ -104,7 +104,7 @@ export default function NASADataVisualization({ dataType, location = "global", t
     return () => {
       mounted = false
     }
-  }, [dataType, location, fetchNASAData, needsCoordinates, coords])
+  }, [dataType, location, fetchNASAData, needsCoordinates, coords, locating])
 
   const renderChart = () => {
     if (!nasaData?.data) return null

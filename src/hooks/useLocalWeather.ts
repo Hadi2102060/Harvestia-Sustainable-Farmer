@@ -17,7 +17,7 @@ export function getLatestAvailableWeatherDay(days: LocalWeatherDay[]): LocalWeat
   )) ?? null
 }
 
-export function useLocalWeather(coordsOverride?: Coordinates | null) {
+export function useLocalWeather(coordsOverride?: Coordinates | null, waitForCoordinates = false) {
   const { fetchNASAPowerData, loading, error } = useNASAData()
   const hasCoordinateOverride = coordsOverride !== undefined
   const { coords: detectedCoords } = useGeolocationCoordinates(!hasCoordinateOverride)
@@ -37,11 +37,13 @@ export function useLocalWeather(coordsOverride?: Coordinates | null) {
   React.useEffect(() => {
     let cancelled = false
     const run = async () => {
-      if (!coords) {
+      if (!coords || waitForCoordinates) {
         setLast(null)
         setSeries([])
         return
       }
+      setLast(null)
+      setSeries([])
       const data = await fetchNASAPowerData(coords.lat, coords.lon, ['T2M','RH2M','WS2M','ALLSKY_SFC_SW_DWN'])
       if (cancelled) return
       const arr = data?.data?.daily_data as LocalWeatherDay[] | undefined
@@ -63,7 +65,7 @@ export function useLocalWeather(coordsOverride?: Coordinates | null) {
     }
     run()
     return () => { cancelled = true }
-  }, [coords, fetchNASAPowerData, refreshVersion])
+  }, [coords, fetchNASAPowerData, refreshVersion, waitForCoordinates])
 
   return { coords, last, series, loading, error, refresh }
 }

@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1'
 import { enforceRateLimit } from '../_shared/rate-limit.ts'
 import { validateNasaDataRequest, type NASADataRequest } from './validation.ts'
 import {
@@ -26,11 +26,12 @@ interface NASAPowerArgs {
 
 const MAX_REQUEST_BYTES = 16 * 1024
 const LIVE_CACHE_SOURCES: Partial<Record<NASADataRequest['dataType'], string>> = {
+  NASA_POWER: 'NASA POWER API',
+  NASA_POWER_SOIL_MOISTURE: 'NASA POWER API',
+  NASA_POWER_PRECIPITATION: 'NASA POWER API',
   MODIS: 'NASA MODIS / ORNL DAAC',
   SMAP: 'NASA SMAP L4 / NSIDC DAAC',
   GPM_IMERG: 'NASA GPM IMERG Early / GES DISC',
-  NASA_POWER_SOIL_MOISTURE: 'NASA POWER API',
-  NASA_POWER_PRECIPITATION: 'NASA POWER API',
 }
 
 function toYMD(date: Date): string {
@@ -343,7 +344,9 @@ Deno.serve(async (req: Request) => {
       const startD = startDate ? new Date(startDate) : new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000)
       const DEFAULT_PARAMS = ['T2M', 'RH2M', 'WS2M', 'ALLSKY_SFC_SW_DWN']
       const paramList = (parameters && parameters.length ? parameters : DEFAULT_PARAMS)
-      cacheLocationKey = `lat=${latitude},lon=${longitude},start=${toYMD(startD)},end=${toYMD(endD)},params=${paramList.join(',')}`
+      const normalizedLat = typeof latitude === 'number' ? Number(latitude.toFixed(3)) : latitude
+      const normalizedLon = typeof longitude === 'number' ? Number(longitude.toFixed(3)) : longitude
+      cacheLocationKey = `lat=${normalizedLat},lon=${normalizedLon},start=${toYMD(startD)},end=${toYMD(endD)},params=${paramList.join(',')}`
     } else if (dataType === 'MODIS' || dataType === 'SMAP' || dataType === 'GPM_IMERG' || dataType === 'NASA_POWER_SOIL_MOISTURE' || dataType === 'NASA_POWER_PRECIPITATION') {
       cacheLocationKey = `lat=${latitude},lon=${longitude},start=${startDate ?? 'latest'},end=${endDate ?? 'latest'}`
     } else if (dataType === 'ECOSTRESS' || dataType === 'MERRA2') {
@@ -460,7 +463,7 @@ Deno.serve(async (req: Request) => {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
     console.error('NASA Data API Error:', message)
-    return new Response(JSON.stringify({ error: 'NASA data request failed' }), {
+    return new Response(JSON.stringify({ error: message }), {
       status: 502,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })

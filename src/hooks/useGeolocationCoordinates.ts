@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 const FARM_COORDINATES_STORAGE_KEY = 'harvestia.farm-coordinates'
-const DEFAULT_FARM_COORDINATES: Coordinates = { lat: 23.8103, lon: 90.4125 }
 
 export interface Coordinates {
   lat: number
@@ -52,9 +51,9 @@ function readSavedCoordinates(): Coordinates | null {
 export function useGeolocationCoordinates(enabled = true) {
   const [location, setLocation] = useState<LocationState>(() => {
     const saved = readSavedCoordinates()
-    return { coords: saved ?? DEFAULT_FARM_COORDINATES, source: saved ? 'manual' : 'device' }
+    return { coords: saved, source: saved ? 'manual' : null }
   })
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(!location.coords)
   const manualOverride = useRef(location.source === 'manual')
 
   useEffect(() => {
@@ -79,7 +78,7 @@ export function useGeolocationCoordinates(enabled = true) {
       return () => { cancelled = true }
     }
 
-    navigator.geolocation.getCurrentPosition(
+    const requestDeviceLocation = () => navigator.geolocation.getCurrentPosition(
       (position) => {
         if (cancelled || manualOverride.current) return
         setLocation({
@@ -89,13 +88,24 @@ export function useGeolocationCoordinates(enabled = true) {
         setLoading(false)
       },
       () => {
-        if (!cancelled && !manualOverride.current) {
-          setLocation({ coords: DEFAULT_FARM_COORDINATES, source: 'device' })
-          setLoading(false)
-        }
+        if (!cancelled && !manualOverride.current) setLoading(false)
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     )
+
+    if ('permissions' in navigator && navigator.permissions?.query) {
+      void navigator.permissions.query({ name: 'geolocation' }).then((permission) => {
+        if (cancelled) return
+        if (permission.state === 'granted' || permission.state === 'prompt') {
+          setLoading(true)
+          requestDeviceLocation()
+        } else {
+          setLoading(false)
+        }
+      }).catch(() => requestDeviceLocation())
+    } else {
+      requestDeviceLocation()
+    }
 
     return () => { cancelled = true }
   }, [enabled])
