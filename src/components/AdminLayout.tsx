@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate, Navigate } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate, Navigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   BookOpen,
@@ -19,7 +19,6 @@ import {
   FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -46,6 +45,7 @@ const ADMIN_ACCOUNT_NAV = [
 export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, profile, loading, isGuest } = useAuth();
   const [headerProfile, setHeaderProfile] = useState(profile);
   const [authorized, setAuthorized] = useState(false);
@@ -53,6 +53,18 @@ export const AdminLayout: React.FC = () => {
   const userId = user?.id;
 
   useEffect(() => setHeaderProfile(profile), [profile]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!userId) return;
@@ -88,22 +100,26 @@ export const AdminLayout: React.FC = () => {
   const initials = headerProfile?.display_name
     ? headerProfile.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
     : user?.email?.slice(0, 2).toUpperCase() || 'AD';
+  const activePage = [...ADMIN_NAV, ...ADMIN_ACCOUNT_NAV].find((item) =>
+    item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
+  );
+  const pageTitle = activePage?.title ?? 'Admin Portal';
 
   const SidebarContent = (
-    <div className="flex h-screen flex-col bg-slate-950 text-slate-100 border-r border-slate-800 w-64 shrink-0">
-      <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800">
+    <div className="flex h-screen w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-950 text-slate-100 shadow-xl shadow-slate-950/10">
+      <div className="flex h-16 items-center justify-between border-b border-slate-800 px-4">
         <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400">
+          <div className="rounded-xl bg-emerald-500/15 p-2 text-emerald-400 ring-1 ring-emerald-400/20">
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <div className="font-bold text-sm tracking-wide">Harvestia Admin</div>
-            <div className="text-[11px] text-slate-400">Control Center</div>
+            <div className="text-sm font-bold tracking-wide">Harvestia Admin</div>
+            <div className="text-[11px] text-slate-400">Control center</div>
           </div>
         </div>
         <button
           type="button"
-          className="lg:hidden p-1 text-slate-400 hover:text-white"
+          className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-label="Close admin sidebar"
         >
@@ -112,7 +128,7 @@ export const AdminLayout: React.FC = () => {
       </div>
 
       <nav aria-label="Admin management" className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-        <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           Management
         </div>
         {ADMIN_NAV.map((item) => (
@@ -123,21 +139,21 @@ export const AdminLayout: React.FC = () => {
             onClick={() => setMobileOpen(false)}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                'group flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium transition duration-200 ease-out hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
                 isActive
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? 'border-emerald-400/20 bg-emerald-500/15 text-emerald-300 shadow-sm shadow-black/10'
                   : 'text-slate-300 hover:bg-slate-900 hover:text-white'
               )
             }
           >
-            <item.icon className="h-4 w-4 shrink-0" />
+            <item.icon className="h-4 w-4 shrink-0 opacity-80 transition-opacity group-hover:opacity-100" />
             <span>{item.title}</span>
           </NavLink>
         ))}
       </nav>
 
       <div className="shrink-0 border-t border-slate-800 p-3">
-        <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Account</div>
+        <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Account</div>
         <nav aria-label="Admin account" className="mb-3 space-y-1">
           {ADMIN_ACCOUNT_NAV.map((item) => (
             <NavLink
@@ -146,8 +162,8 @@ export const AdminLayout: React.FC = () => {
               end={item.end}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) => cn(
-                'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                isActive ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-300 hover:bg-slate-900 hover:text-white',
+                'group flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium transition duration-200 ease-out hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                isActive ? 'border-emerald-400/20 bg-emerald-500/15 text-emerald-300 shadow-sm' : 'text-slate-300 hover:bg-slate-900 hover:text-white',
               )}
             >
               <item.icon className="h-4 w-4 shrink-0" />
@@ -158,7 +174,7 @@ export const AdminLayout: React.FC = () => {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 w-full justify-start border-slate-700 bg-slate-900 text-xs text-slate-200 hover:bg-slate-800 hover:text-white"
+          className="h-8 w-full justify-start border-slate-800 bg-slate-900/70 text-xs text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-800 hover:text-white"
           onClick={() => navigate('/')}
         >
           <ArrowLeft className="h-4 w-4 mr-2" /> Back to Main Site
@@ -168,44 +184,44 @@ export const AdminLayout: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen w-full flex bg-background text-foreground">
+    <div className="min-h-screen w-full bg-muted/30 text-foreground lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="sticky top-0 hidden h-screen self-start lg:block">{SidebarContent}</aside>
+      <aside className="sticky top-0 hidden h-screen shrink-0 self-start lg:block">{SidebarContent}</aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <div className="relative z-10">{SidebarContent}</div>
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <button type="button" aria-label="Close admin menu" className="absolute inset-0 bg-slate-950/55 backdrop-blur-[2px] animate-in fade-in-0 duration-200" onClick={() => setMobileOpen(false)} />
+          <div className="relative z-10 animate-in slide-in-from-left duration-200 motion-reduce:animate-none">{SidebarContent}</div>
         </div>
       )}
 
       {/* Full-width Main Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-40 h-16 border-b bg-card px-4 sm:px-6 flex items-center justify-between">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b bg-background/90 px-4 shadow-sm backdrop-blur-xl sm:px-6">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
+              className="rounded-xl transition-transform duration-200 active:scale-95 lg:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label="Open admin menu"
             >
               <Menu className="h-5 w-5" />
             </Button>
-            <h1 className="font-semibold text-base sm:text-lg">Admin Portal</h1>
-            <Badge variant="secondary" className="hidden sm:inline-flex">
-              Full-Width CRUD
-            </Badge>
+            <div className="min-w-0">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">Harvestia control center</div>
+              <h1 className="truncate text-sm font-semibold sm:text-base">{pageTitle}</h1>
+            </div>
           </div>
           <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm" onClick={() => navigate('/')}>
+            <Button variant="outline" size="sm" className="rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm" onClick={() => navigate('/')}>
               <ArrowLeft className="h-4 w-4 mr-1.5" /> Live Site
             </Button>
             <button
               type="button"
               onClick={() => navigate('/admin/profile')}
-              className="flex items-center gap-2 rounded-full border bg-background px-2.5 py-1 hover:bg-muted transition-colors"
+              className="flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-muted hover:shadow"
               title="View Profile"
             >
               <Avatar className="h-7 w-7">
@@ -221,9 +237,12 @@ export const AdminLayout: React.FC = () => {
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 w-full overflow-x-hidden p-4 sm:p-6"><Outlet /></main>
-        <footer className="border-t px-4 py-2 text-[11px] text-muted-foreground sm:px-6">
-          Harvestia Admin · {new Date().getFullYear()}
+        <main className="min-h-0 flex-1 w-full overflow-x-hidden p-4 sm:p-6 lg:p-8">
+          <div key={location.pathname} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"><Outlet /></div>
+        </main>
+        <footer className="flex items-center justify-between gap-3 border-t bg-background/70 px-4 py-2 text-[10px] text-muted-foreground sm:px-6">
+          <span>Harvestia Admin · {new Date().getFullYear()}</span>
+          <span>Secure administrator workspace</span>
         </footer>
       </div>
     </div>
