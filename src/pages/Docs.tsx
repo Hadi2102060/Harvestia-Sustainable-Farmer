@@ -201,7 +201,18 @@ export default function Docs() {
         </div>
       </section>
 
-      <div className="w-full space-y-8 px-4 py-8 sm:px-6 lg:px-10 lg:py-12 2xl:px-14">
+      <div className="grid w-full gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-12 2xl:px-14">
+        <aside className="min-w-0 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
+          <p className="mb-3 hidden px-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">Pitch deck sections</p>
+          <nav aria-label="Documentation sections" className="flex gap-2 overflow-x-auto pb-2 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
+            {sections.map((section) => (
+              <a key={section.id} href={`#${section.id}`} className="block shrink-0 rounded-lg border px-3 py-2 text-sm text-muted-foreground transition-colors hover:border-primary/30 hover:bg-muted hover:text-foreground lg:border-transparent">
+                {section.title}
+              </a>
+            ))}
+          </nav>
+        </aside>
+
         <div className="min-w-0 space-y-8">
           {sections.map((section) => {
             const Icon = sectionIcons[section.id] ?? FileText
