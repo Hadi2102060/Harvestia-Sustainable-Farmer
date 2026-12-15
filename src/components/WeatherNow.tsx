@@ -29,6 +29,7 @@ export const WeatherNow: React.FC<WeatherNowProps> = ({ coords, last, loading, e
         </CardTitle>
       </CardHeader>
       <CardContent>
+        <p className="mb-3 text-xs text-muted-foreground">NASA POWER uses gridded model and assimilation data, not a nearby live station. Meteorology is usually 2–3 days behind and solar data 5–7 days behind, so values can differ from current local conditions.</p>
         {!last ? (
           <div className="text-sm text-muted-foreground">
             {loading

@@ -48,7 +48,7 @@ const Index = () => {
     refresh: refreshWeather,
   } = useLocalWeather(coords, locating)
   const { courseProgress, storyProgress } = useUserProgress()
-  const { fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData } = useNASAData()
+  const { fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData, fetchNASAData } = useNASAData()
   
   // Refs for quick action smooth scroll
   const { t } = useTranslation()
@@ -85,6 +85,7 @@ const Index = () => {
 
   const [ndviSeries, setNdviSeries] = useState<Array<{ date: string; ndvi: number }>>([])
   const [soilMoistureSeries, setSoilMoistureSeries] = useState<Array<{ date: string; moisture_percent?: number | null }>>([])
+  const [soilMoistureSource, setSoilMoistureSource] = useState<'smap' | 'power' | null>(null)
   const [precipitationSeries, setPrecipitationSeries] = useState<Array<{ date: string; precipitation_mm: number }>>([])
   const [satelliteLoading, setSatelliteLoading] = useState(false)
   const [satelliteRefresh, setSatelliteRefresh] = useState(0)
@@ -93,6 +94,7 @@ const Index = () => {
     const run = async () => {
       setNdviSeries([])
       setSoilMoistureSeries([])
+      setSoilMoistureSource(null)
       setPrecipitationSeries([])
       if (!coords || locating) {
         setSatelliteLoading(false)
@@ -109,7 +111,21 @@ const Index = () => {
         ])
         if (cancelled) return
         setNdviSeries(modis?.data?.ndvi_values ?? [])
-        setSoilMoistureSeries(smap?.data?.soil_moisture_levels ?? [])
+        let moisturePoints = smap?.data?.soil_moisture_levels ?? []
+        let moistureSource: 'smap' | 'power' | null = moisturePoints.length ? 'smap' : null
+        if (!moisturePoints.length) {
+          const powerWetness = await fetchNASAData({
+            dataType: 'NASA_POWER_SOIL_MOISTURE',
+            latitude: coords.lat,
+            longitude: coords.lon,
+            location: loc,
+          }) as { data?: { soil_moisture_levels?: Array<{ date: string; moisture_percent?: number | null }> } } | null
+          if (cancelled) return
+          moisturePoints = powerWetness?.data?.soil_moisture_levels ?? []
+          if (moisturePoints.length) moistureSource = 'power'
+        }
+        setSoilMoistureSeries(moisturePoints)
+        setSoilMoistureSource(moistureSource)
         setPrecipitationSeries(gpm?.data?.precipitation_data ?? [])
       } catch (error) {
         console.error('Could not load homepage NASA observations', error)
@@ -119,7 +135,7 @@ const Index = () => {
     }
     void run()
     return () => { cancelled = true }
-  }, [coords, locating, fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData, satelliteRefresh])
+  }, [coords, locating, fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData, fetchNASAData, satelliteRefresh])
 
   const latestSoilMoisture = [...soilMoistureSeries].reverse().find(
     point => typeof point.moisture_percent === 'number' && point.moisture_percent > -900,
@@ -359,6 +375,7 @@ const Index = () => {
             coords={coords}
             last={latestSoilMoisture}
             loading={satelliteLoading}
+            source={soilMoistureSource}
           />
         </section>
 
@@ -367,6 +384,7 @@ const Index = () => {
           <AICropAdvisor
             weather={last}
             soilMoisture={soilMoistureObservation}
+            soilMoistureSource={soilMoistureSource}
             precipitation={precipitationObservation}
             loading={locating || weatherLoading || satelliteLoading}
             onRefresh={refreshHomeData}
@@ -383,7 +401,7 @@ const Index = () => {
             icon={Map}
           />
           <StatsCard
-            title="SMAP Moisture Score (heuristic)"
+            title={soilMoistureSource === 'power' ? 'NASA POWER Wetness Score (heuristic)' : 'SMAP Moisture Score (heuristic)'}
             value={typeof rootZoneMoistureScore === 'number' ? `${rootZoneMoistureScore}%` : '—'}
             icon={Droplets}
           />
@@ -398,7 +416,7 @@ const Index = () => {
             icon={Trophy}
           />
           <p className="col-span-2 md:col-span-4 text-xs text-muted-foreground">
-            Moisture score = clamp(100 − 3 × |SMAP root-zone moisture − 30%|, 0–100); 30% is a generic threshold, not a crop-specific target.
+            Moisture score = clamp(100 − 3 × |root-zone wetness − 30%|, 0–100); 30% is a generic threshold, not a crop-specific target. The source may be SMAP or NASA POWER GWETROOT.
             Sustainability points = 100 × achievements + 120 × completed courses + 150 × certificates + 10 × recent mean NASA POWER solar exposure.
             These are product heuristics, not measured efficiency or satellite accuracy.
           </p>

@@ -22,6 +22,7 @@ export interface Observation {
 interface AICropAdvisorProps {
   weather: LocalWeatherDay | null
   soilMoisture: Observation | null
+  soilMoistureSource: 'smap' | 'power' | null
   precipitation: Observation | null
   loading: boolean
   onRefresh: () => void
@@ -30,6 +31,7 @@ interface AICropAdvisorProps {
 export const AICropAdvisor: React.FC<AICropAdvisorProps> = ({
   weather,
   soilMoisture,
+  soilMoistureSource,
   precipitation,
   loading,
   onRefresh,
@@ -50,7 +52,7 @@ export const AICropAdvisor: React.FC<AICropAdvisorProps> = ({
           category: 'irrigation',
           priority: 'medium',
           title: 'Root-zone moisture is below the generic threshold',
-          description: `NASA SMAP measured ${moisture.toFixed(1)}% volumetric moisture. The 30% threshold is only a generic alert; verify crop stage, soil field capacity, and field conditions before irrigating.`,
+          description: `${soilMoistureSource === 'power' ? 'NASA POWER GWETROOT modelled' : 'NASA SMAP L4 estimated'} root-zone wetness was ${moisture.toFixed(1)}%. The 30% threshold is only a generic alert; verify crop stage, soil field capacity, and field conditions before irrigating.`,
         });
       } else {
         items.push({
@@ -58,7 +60,7 @@ export const AICropAdvisor: React.FC<AICropAdvisorProps> = ({
           category: 'irrigation',
           priority: 'low',
           title: 'Root-zone moisture is above the generic threshold',
-          description: `NASA SMAP measured ${moisture.toFixed(1)}% volumetric moisture. This root-zone satellite estimate is not a substitute for checking the field or crop-specific water needs.`,
+          description: `${soilMoistureSource === 'power' ? 'NASA POWER GWETROOT modelled' : 'NASA SMAP L4 estimated'} root-zone wetness was ${moisture.toFixed(1)}%. This estimate is not a substitute for checking the field or crop-specific water needs.`,
         });
       }
     }
@@ -114,7 +116,7 @@ export const AICropAdvisor: React.FC<AICropAdvisorProps> = ({
     }
 
     return items;
-  }, [weather, precipitation, soilMoisture]);
+  }, [weather, precipitation, soilMoisture, soilMoistureSource]);
 
   return (
     <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background">
