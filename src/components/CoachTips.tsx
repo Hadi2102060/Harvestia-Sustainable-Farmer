@@ -21,7 +21,6 @@ interface CoachTipsProps {
   currentWeek: number
   gameData: {
     soilMoisture: number
-    weatherForecast: string[]
     recentDecisions: Decision[]
     performance: {
       yield: number
@@ -45,13 +44,13 @@ export const CoachTips: React.FC<CoachTipsProps> = ({
   useEffect(() => {
     const newTips: CoachTip[] = []
 
-    // Soil moisture tips
+    // Scenario moisture is not a field prescription.
     if (gameData.soilMoisture < 15) {
       newTips.push({
         id: `moisture-low-${currentWeek}`,
         type: 'warning',
-        title: 'Low Soil Moisture Detected',
-        message: 'Soil moisture is critically low. Consider immediate irrigation to prevent crop stress and yield loss.',
+        title: 'Scenario moisture is low',
+        message: 'The model moisture value is below 15%. Review the simulated irrigation strategy and verify real field moisture before acting.',
         actionable: true,
         priority: 'high',
         week: currentWeek,
@@ -61,8 +60,8 @@ export const CoachTips: React.FC<CoachTipsProps> = ({
       newTips.push({
         id: `moisture-high-${currentWeek}`,
         type: 'suggestion',
-        title: 'High Soil Moisture',
-        message: 'Soil moisture is very high. You may want to delay irrigation and monitor for waterlogging risks.',
+        title: 'Scenario moisture is high',
+        message: 'The model moisture value is above 40%. Review simulated irrigation decisions and verify real field conditions before acting.',
         actionable: true,
         priority: 'medium',
         week: currentWeek,
@@ -70,42 +69,13 @@ export const CoachTips: React.FC<CoachTipsProps> = ({
       })
     }
 
-    // Weather forecast tips
-    const upcomingRain = gameData.weatherForecast.includes('Rainy') || gameData.weatherForecast.includes('Storm')
-    if (upcomingRain) {
-      newTips.push({
-        id: `weather-rain-${currentWeek}`,
-        type: 'info',
-        title: 'Heavy Rain Forecasted',
-        message: 'Rain is predicted in the coming days. Consider delaying nitrogen application by 1 week to avoid nutrient washout.',
-        actionable: true,
-        priority: 'medium',
-        week: currentWeek,
-        triggers: ['weather_rain_forecast']
-      })
-    }
-
-    const drought = gameData.weatherForecast.includes('Drought')
-    if (drought) {
-      newTips.push({
-        id: `weather-drought-${currentWeek}`,
-        type: 'warning',
-        title: 'Drought Conditions Expected',
-        message: 'Extended dry period ahead. Switch to deficit irrigation strategy to conserve water while maintaining 80% yield target.',
-        actionable: true,
-        priority: 'high',
-        week: currentWeek,
-        triggers: ['weather_drought']
-      })
-    }
-
-    // Performance-based tips
+    // Performance-based tips describe the model output, not a crop-yield forecast.
     if (gameData.performance.yield < 0.8) {
       newTips.push({
         id: `yield-low-${currentWeek}`,
         type: 'suggestion',
-        title: 'Yield Below Target',
-        message: 'Current yield projection is below 80% of target. Review your irrigation and fertilization strategy.',
+        title: 'Scenario yield is below target',
+        message: 'The model yield is below 80% of its target. Review the simulated inputs; this is not a real-world yield projection.',
         actionable: true,
         priority: 'high',
         week: currentWeek,
@@ -117,8 +87,8 @@ export const CoachTips: React.FC<CoachTipsProps> = ({
       newTips.push({
         id: `efficiency-excellent-${currentWeek}`,
         type: 'success',
-        title: 'Excellent Water Efficiency!',
-        message: 'Your water use efficiency is outstanding. This sustainable approach will benefit long-term soil health.',
+        title: 'Scenario ET efficiency proxy is high',
+        message: 'The model ET-gap proxy is above 90%. This is an illustrative score, not measured water-use efficiency or soil-health evidence.',
         actionable: false,
         priority: 'low',
         week: currentWeek,

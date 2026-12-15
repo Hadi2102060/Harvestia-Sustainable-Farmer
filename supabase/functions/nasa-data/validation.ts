@@ -1,5 +1,5 @@
 export interface NASADataRequest {
-  dataType: 'MODIS' | 'VIIRS' | 'SMAP' | 'ECOSTRESS' | 'GPM_IMERG' | 'MERRA2' | 'NASA_POWER' | 'GIBS' | 'GISS' | 'OCO-2' | 'Landsat'
+  dataType: 'MODIS' | 'SMAP' | 'GPM_IMERG' | 'VIIRS' | 'ECOSTRESS' | 'MERRA2' | 'NASA_POWER' | 'NASA_POWER_SOIL_MOISTURE' | 'NASA_POWER_PRECIPITATION' | 'GIBS' | 'GISS' | 'OCO-2' | 'Landsat'
   location?: string
   latitude?: number
   longitude?: number
@@ -9,11 +9,12 @@ export interface NASADataRequest {
 }
 
 const ALLOWED_DATA_TYPES = new Set<NASADataRequest['dataType']>([
-  'MODIS', 'VIIRS', 'SMAP', 'ECOSTRESS', 'GPM_IMERG', 'MERRA2',
-  'NASA_POWER', 'GIBS', 'GISS', 'OCO-2', 'Landsat',
+  'MODIS', 'SMAP', 'GPM_IMERG', 'VIIRS', 'ECOSTRESS', 'MERRA2', 'NASA_POWER',
+  'NASA_POWER_SOIL_MOISTURE', 'NASA_POWER_PRECIPITATION',
+  'GIBS', 'GISS', 'OCO-2', 'Landsat',
 ])
 const ALLOWED_POWER_PARAMETERS = new Set([
-  'T2M', 'RH2M', 'WS2M', 'ALLSKY_SFC_SW_DWN',
+  'T2M', 'RH2M', 'WS2M', 'ALLSKY_SFC_SW_DWN', 'GWETROOT', 'PRECTOTCORR',
 ])
 
 function isValidDate(value: unknown): value is string {
@@ -53,8 +54,12 @@ export function validateNasaDataRequest(value: unknown): NASADataRequest | null 
   const effectiveEnd = body.endDate
     ? Date.parse(`${body.endDate}T00:00:00Z`)
     : defaultEnd.getTime()
+  const maxRangeDays = body.dataType === 'MODIS' ? 159
+    : body.dataType === 'GPM_IMERG' ? 31
+      : body.dataType === 'SMAP' ? 90
+        : 366
   if (effectiveStart > effectiveEnd ||
-    effectiveEnd - effectiveStart > 366 * 24 * 60 * 60 * 1000) {
+    effectiveEnd - effectiveStart > maxRangeDays * 24 * 60 * 60 * 1000) {
     return null
   }
   if (body.parameters !== undefined) {
@@ -66,7 +71,7 @@ export function validateNasaDataRequest(value: unknown): NASADataRequest | null 
       return null
     }
   }
-  if (body.dataType === 'NASA_POWER' &&
+  if (['NASA_POWER', 'MODIS', 'SMAP', 'GPM_IMERG', 'NASA_POWER_SOIL_MOISTURE', 'NASA_POWER_PRECIPITATION'].includes(body.dataType as string) &&
     (typeof body.latitude !== 'number' || typeof body.longitude !== 'number')) {
     return null
   }

@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Slider } from '@/components/ui/slider'
@@ -28,7 +28,7 @@ interface SimulationTimelineProps {
 
 const SAMPLE_WEEKS: WeekData[] = Array.from({ length: 52 }, (_, i) => {
   const week = i + 1
-  const date = new Date(2024, 0, 1 + (week - 1) * 7)
+  const date = new Date(Date.UTC(new Date().getUTCFullYear(), 0, 1 + (week - 1) * 7))
   const month = date.getMonth()
   
   let season: WeekData['season']
@@ -38,7 +38,7 @@ const SAMPLE_WEEKS: WeekData[] = Array.from({ length: 52 }, (_, i) => {
   else season = 'Winter'
 
   const weathers: WeekData['weather'][] = ['Sunny', 'Rainy', 'Cloudy', 'Drought', 'Storm']
-  const weather = weathers[Math.floor(Math.random() * weathers.length)]
+  const weather = weathers[(week - 1) % weathers.length]
   
   const cropStages = ['Planting', 'Germination', 'Vegetative', 'Flowering', 'Fruit Development', 'Maturity', 'Harvest', 'Fallow']
   const cropStage = cropStages[Math.floor((week - 1) / 7) % cropStages.length]
@@ -50,11 +50,11 @@ const SAMPLE_WEEKS: WeekData[] = Array.from({ length: 52 }, (_, i) => {
     'Weather alert',
     'Harvest window'
   ]
-  const events = Math.random() > 0.7 ? [possibleEvents[Math.floor(Math.random() * possibleEvents.length)]] : []
+  const events = week % 4 === 0 ? [possibleEvents[((week / 4) - 1) % possibleEvents.length]] : []
 
   return {
     week,
-    date: date.toLocaleDateString(),
+    date: date.toISOString().slice(0, 10),
     season,
     weather,
     cropStage,
@@ -127,8 +127,11 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
           <Clock className="h-5 w-5" />
-          Simulation Timeline
+          Simulation Timeline (Illustrative)
         </CardTitle>
+        <CardDescription>
+          Scenario dates, conditions, and events are deterministic examples, not NASA observations or a weather forecast.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Timeline Controls */}

@@ -1,11 +1,18 @@
 import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { useLocalWeather } from '@/hooks/useLocalWeather'
+import type { LocalWeatherDay } from '@/hooks/useLocalWeather'
+import type { Coordinates } from '@/hooks/useGeolocationCoordinates'
 import { Loader2, MapPin, Sun, Wind, Thermometer, Droplets } from 'lucide-react'
 
-export const WeatherNow: React.FC = () => {
-  const { coords, last, loading, error } = useLocalWeather()
+interface WeatherNowProps {
+  coords: Coordinates | null
+  last: LocalWeatherDay | null
+  loading: boolean
+  error: string | null
+}
+
+export const WeatherNow: React.FC<WeatherNowProps> = ({ coords, last, loading, error }) => {
 
   return (
     <Card>
@@ -23,7 +30,13 @@ export const WeatherNow: React.FC = () => {
       </CardHeader>
       <CardContent>
         {!last ? (
-          <div className="text-sm text-muted-foreground">Waiting for location and data…</div>
+          <div className="text-sm text-muted-foreground">
+            {loading
+              ? 'Loading NASA POWER observations…'
+              : coords
+                ? 'No NASA POWER observations are available right now.'
+                : 'Set your farm location to load NASA POWER data.'}
+          </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="p-3 rounded-md border flex items-center gap-2">
@@ -31,6 +44,7 @@ export const WeatherNow: React.FC = () => {
               <div>
                 <div className="text-xs text-muted-foreground">Air Temp</div>
                 <div className="font-medium">{last.T2M ?? '—'} °C</div>
+                <div className="text-xs text-muted-foreground">{last.date}</div>
               </div>
             </div>
             <div className="p-3 rounded-md border flex items-center gap-2">
@@ -38,6 +52,7 @@ export const WeatherNow: React.FC = () => {
               <div>
                 <div className="text-xs text-muted-foreground">Humidity</div>
                 <div className="font-medium">{last.RH2M ?? '—'} %</div>
+                <div className="text-xs text-muted-foreground">{last.date}</div>
               </div>
             </div>
             <div className="p-3 rounded-md border flex items-center gap-2">
@@ -45,6 +60,7 @@ export const WeatherNow: React.FC = () => {
               <div>
                 <div className="text-xs text-muted-foreground">Wind</div>
                 <div className="font-medium">{last.WS2M ?? '—'} m/s</div>
+                <div className="text-xs text-muted-foreground">{last.date}</div>
               </div>
             </div>
             <div className="p-3 rounded-md border flex items-center gap-2">
@@ -52,6 +68,7 @@ export const WeatherNow: React.FC = () => {
               <div>
                 <div className="text-xs text-muted-foreground">Solar</div>
                 <div className="font-medium">{last.ALLSKY_SFC_SW_DWN ?? '—'} kWh/m²/day</div>
+                <div className="text-xs text-muted-foreground">{last.date}</div>
               </div>
             </div>
           </div>

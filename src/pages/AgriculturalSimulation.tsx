@@ -15,6 +15,7 @@ import type { Decision } from '@/shared/simulation/types'
 import NASAPowerChart from '@/components/NASAPowerChart'
 import { useNASAData } from '@/hooks/useNASAData'
 import { useToast } from '@/hooks/use-toast'
+import { calculateScenarioScore } from '@/shared/simulation/calculations'
 import { 
   Play, 
   Pause, 
@@ -51,7 +52,6 @@ interface GameState {
   budget: number
   decisions: Decision[]
   outcomeData: OutcomeData
-  weatherForecast: string[]
 }
 
 const INITIAL_GAME_STATE: GameState = {
@@ -70,13 +70,12 @@ const INITIAL_GAME_STATE: GameState = {
     soilMoisture: 25,
     etGap: 20,
     nitrogenLeached: 15,
-    totalScore: 75,
+    totalScore: calculateScenarioScore(0, 4.5, 25),
     weeklyData: [],
     costs: { irrigation: 0, fertilizer: 0, total: 0 },
     revenue: 0,
     profit: 0
-  },
-  weatherForecast: ['Sunny', 'Cloudy', 'Rainy']
+  }
 }
 
 const SCENARIOS = {
@@ -145,13 +144,8 @@ export const AgriculturalSimulation = () => {
   }, [gameState.isPlaying, gameState.playbackSpeed, toast])
 
   const simulateWeekProgress = (state: GameState, week: number) => {
-    // Simplified simulation logic
-    const baseYield = 0.05 // Base weekly yield increase
-    const moistureDecay = 0.02 // Weekly moisture decrease
-    const weatherFactor = Math.random() * 0.1 - 0.05 // Random weather impact
-    
-    const newYield = state.outcomeData.yield + baseYield + weatherFactor
-    const newMoisture = Math.max(10, state.outcomeData.soilMoisture - moistureDecay)
+    const newYield = state.outcomeData.yield + 0.05
+    const newMoisture = Math.max(10, state.outcomeData.soilMoisture - 0.02)
     
     // Update weekly data
     const newWeeklyData = [...state.outcomeData.weeklyData, {
@@ -163,9 +157,7 @@ export const AgriculturalSimulation = () => {
     }]
     
     // Calculate new score
-    const yieldScore = Math.min(100, (newYield / state.outcomeData.targetYield) * 100)
-    const moistureScore = newMoisture > 20 ? 100 : (newMoisture / 20) * 100
-    const totalScore = (yieldScore + moistureScore) / 2
+    const totalScore = calculateScenarioScore(newYield, state.outcomeData.targetYield, newMoisture)
     
     return {
       ...state.outcomeData,
@@ -186,17 +178,24 @@ export const AgriculturalSimulation = () => {
     
     // Fetch NASA data for the selected location
     try {
-      const [smapData, modisData] = await Promise.all([
-        nasaData.fetchSMAPData(`${lat},${lng}`),
-        nasaData.fetchMODISData(`${lat},${lng}`)
-      ])
+      const location = `${lat},${lng}`
+      const soilWetnessData = await nasaData.fetchSoilMoistureData(lat, lng, location)
       
-      if (smapData) {
+      if (soilWetnessData) {
         setGameState(prev => ({
           ...prev,
           outcomeData: {
             ...prev.outcomeData,
-            soilMoisture: smapData.data?.average_moisture || prev.outcomeData.soilMoisture
+            ...(typeof soilWetnessData.data?.average_moisture === 'number'
+              ? {
+                  soilMoisture: soilWetnessData.data.average_moisture,
+                  totalScore: calculateScenarioScore(
+                    prev.outcomeData.yield,
+                    prev.outcomeData.targetYield,
+                    soilWetnessData.data.average_moisture,
+                  ),
+                }
+              : {})
           }
         }))
       }
@@ -460,20 +459,20 @@ export const AgriculturalSimulation = () => {
           <CardHeader>
             <CardTitle>How this simulation calculates results</CardTitle>
             <CardDescription>
-              Educational heuristic only; weather noise makes weekly yield vary between runs.
+              Deterministic educational model, not a yield forecast. Only the selected location's starting root-zone moisture is loaded from SMAP.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
-            <p><code>weekly yield = previous yield + 0.05 + random(-0.05, 0.05) t/ha</code></p>
+            <p><code>weekly yield = previous yield + 0.05 t/ha</code></p>
             <p><code>soil moisture = max(10, previous moisture - 0.02 percentage points)</code></p>
             <p><code>yield score = min(100, yield / target yield × 100)</code></p>
             <p><code>moisture score = 100 if moisture &gt; 20, otherwise moisture / 20 × 100</code></p>
             <p><code>farm score = (yield score + moisture score) / 2</code></p>
-            <p><code>revenue = yield × $500 × 10; profit = revenue - recorded costs</code></p>
+            <p><code>revenue estimate = yield × $500 × 10; profit estimate = revenue - recorded costs</code></p>
             <p>
-              Location-based SMAP-labelled values seed the displayed moisture, but are synthetic demo data.
-              Scheduled choices currently change budget and recorded costs, not the yield/moisture formula;
-              the NASA POWER chart is informational and is not an input to this heuristic.
+              Without a successful location reading, starting moisture is the scenario baseline of 25%. Weekly yield,
+              moisture changes, weather, and financial outputs are illustrative; scheduled choices change budget and
+              recorded costs but do not alter the yield or moisture formulas.
             </p>
           </CardContent>
         </Card>
@@ -490,7 +489,6 @@ export const AgriculturalSimulation = () => {
           currentWeek={gameState.currentWeek}
           gameData={{
             soilMoisture: gameState.outcomeData.soilMoisture,
-            weatherForecast: gameState.weatherForecast,
             recentDecisions: gameState.decisions.slice(-3),
             performance: {
               yield: gameState.outcomeData.yield / gameState.outcomeData.targetYield,

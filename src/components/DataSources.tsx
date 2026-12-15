@@ -6,18 +6,28 @@ export const DataSources: React.FC = () => {
   const items = [
     {
       title: 'NASA POWER (Agroclimatology)',
-      desc: 'Daily surface meteorology for agriculture: temperature, humidity, wind, solar. Used for WeatherNow and charts.',
+      desc: 'Public daily point data for temperature, humidity, wind, and solar radiation.',
       href: 'https://power.larc.nasa.gov/'
     },
     {
-      title: 'NASA GIBS WMTS',
-      desc: 'Live public map tiles for MODIS Terra NDVI and daytime land-surface temperature, SMAP L4 root-zone soil moisture, and GPM IMERG 30-minute precipitation. These are visual overlays, not numeric point retrievals; non-POWER charts remain labeled synthetic.',
-      href: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml'
+      title: 'SMAP L4 (NSIDC DAAC)',
+      desc: 'Live numeric root-zone soil moisture (0–100 cm), 3-hourly at 9 km resolution. The Edge Function retrieves point subsets using NASA Earthdata authentication.',
+      href: 'https://nsidc.org/data/spl4smgp/versions/8'
     },
     {
-      title: 'SMAP (Soil Moisture Active Passive)',
-      desc: 'NASA mission reference. The current SMAP-labelled chart response is synthetic demo data, not a live satellite retrieval.',
-      href: 'https://smap.jpl.nasa.gov/'
+      title: 'GPM IMERG Early (GES DISC)',
+      desc: 'Live 30-minute precipitation-rate point data at 0.1° resolution. Daily totals are calculated from each rate × 0.5 hours; Early Run is near-real-time and preliminary.',
+      href: 'https://disc.gsfc.nasa.gov/datasets/GPM_3IMERGHHE_07/summary'
+    },
+    {
+      title: 'NASA MODIS MOD13Q1 (ORNL DAAC)',
+      desc: 'Live 250 m, 16-day NDVI point subsets from the public ORNL DAAC REST API. Values are scaled using the product metadata and quality-filtered.',
+      href: 'https://modis.ornl.gov/data/modis_webservice.html'
+    },
+    {
+      title: 'NASA GIBS WMTS',
+      desc: 'Live public map imagery for MODIS Terra NDVI and daytime land-surface temperature, SMAP L4 root-zone soil moisture, and GPM IMERG 30-minute precipitation. Map tiles are visual overlays; they are not the numeric chart values.',
+      href: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml'
     }
   ]
 

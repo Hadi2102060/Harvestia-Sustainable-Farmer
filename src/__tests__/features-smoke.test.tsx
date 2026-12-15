@@ -10,14 +10,6 @@ import CommunityForum from '@/pages/CommunityForum';
 import CropCalendar from '@/pages/CropCalendar';
 import PageSkeleton from '@/components/PageSkeleton';
 
-vi.mock('@/hooks/useLocalWeather', () => ({
-  useLocalWeather: () => ({
-    weather: { temperature: 29.5, humidity: 72, precipitation: 0 },
-    loading: false,
-    refresh: vi.fn(),
-  }),
-}));
-
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({
     user: null,
@@ -37,8 +29,17 @@ const renderWithProviders = (ui: React.ReactElement) =>
 
 describe('Harvestia New Features Smoke & Interaction Tests', () => {
   it('renders AICropAdvisor with live advice cards', () => {
-    renderWithProviders(<AICropAdvisor />);
-    expect(screen.getByText(/29\.5°C/)).toBeInTheDocument();
+    renderWithProviders(
+      <AICropAdvisor
+        weather={{ date: '2026-12-15', T2M: 29.5, RH2M: 88 }}
+        soilMoisture={null}
+        precipitation={null}
+        loading={false}
+        onRefresh={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/High recent relative humidity/)).toBeInTheDocument();
+    expect(screen.queryByText('Humidity (Air)')).not.toBeInTheDocument();
   });
 
   it('renders DiseaseScanner upload area', () => {

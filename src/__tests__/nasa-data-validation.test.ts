@@ -7,12 +7,45 @@ describe('validateNasaDataRequest', () => {
       dataType: 'NASA_POWER',
       latitude: 23.81,
       longitude: 90.41,
-      parameters: ['T2M', 'RH2M'],
+      parameters: ['T2M', 'RH2M', 'GWETROOT', 'PRECTOTCORR'],
     })).toMatchObject({
       dataType: 'NASA_POWER',
       latitude: 23.81,
       longitude: 90.41,
     });
+  });
+
+  it('requires coordinates for live point products', () => {
+    expect(validateNasaDataRequest({ dataType: 'MODIS' })).toBeNull();
+    expect(validateNasaDataRequest({ dataType: 'SMAP' })).toBeNull();
+    expect(validateNasaDataRequest({ dataType: 'GPM_IMERG' })).toBeNull();
+    expect(validateNasaDataRequest({ dataType: 'NASA_POWER_SOIL_MOISTURE' })).toBeNull();
+    expect(validateNasaDataRequest({ dataType: 'NASA_POWER_PRECIPITATION' })).toBeNull();
+    expect(validateNasaDataRequest({
+      dataType: 'NASA_POWER_SOIL_MOISTURE',
+      latitude: 23.81,
+      longitude: 90.41,
+    })).not.toBeNull();
+    expect(validateNasaDataRequest({
+      dataType: 'SMAP',
+      latitude: 23.81,
+      longitude: 90.41,
+    })).not.toBeNull();
+    expect(validateNasaDataRequest({
+      dataType: 'GPM_IMERG',
+      latitude: 23.81,
+      longitude: 90.41,
+    })).not.toBeNull();
+  });
+
+  it('limits GPM IMERG requests to one month of half-hourly granules', () => {
+    expect(validateNasaDataRequest({
+      dataType: 'GPM_IMERG',
+      latitude: 23.81,
+      longitude: 90.41,
+      startDate: '2026-01-01',
+      endDate: '2026-02-15',
+    })).toBeNull();
   });
 
   it.each([

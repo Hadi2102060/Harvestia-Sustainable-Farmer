@@ -1,12 +1,15 @@
 // deno-lint-ignore-file no-explicit-any
-// @ts-expect-error Deno global provided in edge runtime
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { enforceRateLimit } from '../_shared/rate-limit.ts'
 import { validateNasaDataRequest, type NASADataRequest } from './validation.ts'
-// Minimal declaration for local type-check (edge runtime provides Deno)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-declare const Deno: any;
-
+import {
+  normalizeModisNDVI,
+  normalizeGpmHalfHourlyPrecipitation,
+  normalizePowerPrecipitation,
+  normalizePowerRootZoneWetness,
+  normalizeSmapRootZone,
+  type PowerDailyRow,
+} from './normalizers.ts'
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -22,6 +25,13 @@ interface NASAPowerArgs {
 }
 
 const MAX_REQUEST_BYTES = 16 * 1024
+const LIVE_CACHE_SOURCES: Partial<Record<NASADataRequest['dataType'], string>> = {
+  MODIS: 'NASA MODIS / ORNL DAAC',
+  SMAP: 'NASA SMAP L4 / NSIDC DAAC',
+  GPM_IMERG: 'NASA GPM IMERG Early / GES DISC',
+  NASA_POWER_SOIL_MOISTURE: 'NASA POWER API',
+  NASA_POWER_PRECIPITATION: 'NASA POWER API',
+}
 
 function toYMD(date: Date): string {
   const y = date.getUTCFullYear()
@@ -75,6 +85,160 @@ async function fetchNASAPower({ latitude, longitude, startDate, endDate, paramet
     timestamp: new Date().toISOString(),
     parameters: (parameters && parameters.length ? parameters : DEFAULT_PARAMS),
     data: { daily_data }
+  }
+}
+
+function toModisDate(date: Date): string {
+  const startOfYear = Date.UTC(date.getUTCFullYear(), 0, 0)
+  const dayOfYear = Math.floor((date.getTime() - startOfYear) / 86400000)
+  return `A${date.getUTCFullYear()}${String(dayOfYear).padStart(3, '0')}`
+}
+
+async function fetchModisNDVI({ latitude, longitude, startDate, endDate }: NASAPowerArgs) {
+  const end = endDate ? new Date(`${endDate}T00:00:00Z`) : new Date()
+  const start = startDate
+    ? new Date(`${startDate}T00:00:00Z`)
+    : new Date(end.getTime() - 159 * 86400000)
+  const url = new URL('https://modis.ornl.gov/rst/api/v1/MOD13Q1/subset')
+  url.searchParams.set('latitude', String(latitude))
+  url.searchParams.set('longitude', String(longitude))
+  url.searchParams.set('startDate', toModisDate(start))
+  url.searchParams.set('endDate', toModisDate(end))
+  url.searchParams.set('kmAboveBelow', '0')
+  url.searchParams.set('kmLeftRight', '0')
+
+  const response = await fetch(url, { headers: { Accept: 'application/json' } })
+  if (!response.ok) {
+    const text = await response.text()
+    throw new Error(`NASA MODIS subset request failed (${response.status}): ${text}`)
+  }
+
+  const result = await response.json() as {
+    subset?: Array<{ calendar_date?: string; band?: string; data?: number[] }>
+  }
+  const { ndvi_values, average_ndvi } = normalizeModisNDVI(result.subset ?? [])
+
+  return {
+    type: 'MODIS_NDVI',
+    source: 'NASA MODIS / ORNL DAAC',
+    dataset: 'MOD13Q1.061 250 m 16-day NDVI',
+    latitude,
+    longitude,
+    timestamp: new Date().toISOString(),
+    data: { ndvi_values, average_ndvi },
+  }
+}
+
+async function fetchEarthdataPointSeries(
+  args: NASAPowerArgs,
+  token: string,
+  collectionId: string,
+  variable: string,
+) {
+  const end = args.endDate ?? new Date().toISOString().slice(0, 10)
+  const start = args.startDate ?? new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10)
+  const url = new URL(
+    `/ogc-api-EDR/1.1.0/collections/${collectionId}/position`,
+    'https://harmony.earthdata.nasa.gov',
+  )
+  url.searchParams.set('coords', `POINT(${args.longitude} ${args.latitude})`)
+  url.searchParams.set('datetime', `${start}T00:00:00Z/${end}T23:59:59Z`)
+  url.searchParams.set('parameter-name', variable)
+  url.searchParams.set('f', 'application/prs.coverage+json')
+  url.searchParams.set('maxResults', '2000')
+  url.searchParams.set('forceAsync', 'false')
+
+  const response = await fetch(url, {
+    headers: {
+      Accept: 'application/prs.coverage+json, application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  })
+  if (!response.ok) {
+    const text = (await response.text()).slice(0, 500)
+    throw new Error(`NASA Harmony point request failed (${response.status}): ${text}`)
+  }
+
+  return await response.json() as Parameters<typeof normalizeSmapRootZone>[0]
+}
+
+async function fetchSmapRootZone(args: NASAPowerArgs, token: string) {
+  const coverage = await fetchEarthdataPointSeries(
+    args,
+    token,
+    'C3480440870-NSIDC_CPRD',
+    'Geophysical_Data/sm_rootzone',
+  )
+  const data = normalizeSmapRootZone(coverage)
+  if (!data.soil_moisture_levels.length) throw new Error('NASA SMAP returned no valid root-zone observations for this location and period')
+
+  return {
+    type: 'SMAP_L4_ROOT_ZONE_SOIL_MOISTURE',
+    source: 'NASA SMAP L4 / NSIDC DAAC',
+    dataset: 'SPL4SMGP v008 (3-hourly, 9 km; root zone 0–100 cm)',
+    latitude: args.latitude,
+    longitude: args.longitude,
+    timestamp: new Date().toISOString(),
+    data,
+  }
+}
+
+async function fetchGpmPrecipitation(args: NASAPowerArgs, token: string) {
+  const coverage = await fetchEarthdataPointSeries(
+    args,
+    token,
+    'C2723758340-GES_DISC',
+    'Grid/precipitation',
+  )
+  const data = normalizeGpmHalfHourlyPrecipitation(coverage)
+  if (!data.precipitation_data.length) throw new Error('NASA GPM returned no valid precipitation observations for this location and period')
+
+  return {
+    type: 'GPM_IMERG_EARLY_PRECIPITATION',
+    source: 'NASA GPM IMERG Early / GES DISC',
+    dataset: 'GPM_3IMERGHHE v07 (30-minute, 0.1° precipitation rate)',
+    sourceNote: 'Daily totals are calculated from the half-hourly rate (mm/hr × 0.5 hr).',
+    latitude: args.latitude,
+    longitude: args.longitude,
+    timestamp: new Date().toISOString(),
+    data,
+  }
+}
+
+async function fetchPowerRootZoneWetness(args: NASAPowerArgs) {
+  const power = await fetchNASAPower({ ...args, parameters: ['GWETROOT'] })
+  const rows = (power.data as { daily_data: PowerDailyRow[] }).daily_data
+  const { soil_moisture_levels, average_moisture } = normalizePowerRootZoneWetness(rows)
+
+  return {
+    type: 'NASA_POWER_ROOT_ZONE_WETNESS',
+    source: 'NASA POWER API',
+    dataset: 'GWETROOT (root-zone soil wetness)',
+    sourceNote: 'NASA POWER root-zone wetness; this is not a SMAP retrieval.',
+    latitude: args.latitude,
+    longitude: args.longitude,
+    timestamp: new Date().toISOString(),
+    data: { soil_moisture_levels, average_moisture },
+  }
+}
+
+async function fetchPowerPrecipitation(args: NASAPowerArgs) {
+  const power = await fetchNASAPower({ ...args, parameters: ['PRECTOTCORR'] })
+  const rows = (power.data as { daily_data: PowerDailyRow[] }).daily_data
+  const { precipitation_data, monthly_total } = normalizePowerPrecipitation(rows)
+
+  return {
+    type: 'NASA_POWER_PRECIPITATION',
+    source: 'NASA POWER API',
+    dataset: 'PRECTOTCORR (corrected precipitation, mm/day)',
+    sourceNote: 'NASA POWER precipitation; this is not a GPM IMERG retrieval.',
+    latitude: args.latitude,
+    longitude: args.longitude,
+    timestamp: new Date().toISOString(),
+    data: {
+      precipitation_data,
+      monthly_total,
+    },
   }
 }
 
@@ -180,7 +344,9 @@ Deno.serve(async (req: Request) => {
       const DEFAULT_PARAMS = ['T2M', 'RH2M', 'WS2M', 'ALLSKY_SFC_SW_DWN']
       const paramList = (parameters && parameters.length ? parameters : DEFAULT_PARAMS)
       cacheLocationKey = `lat=${latitude},lon=${longitude},start=${toYMD(startD)},end=${toYMD(endD)},params=${paramList.join(',')}`
-    } else if (dataType === 'MODIS' || dataType === 'GPM_IMERG' || dataType === 'ECOSTRESS' || dataType === 'MERRA2') {
+    } else if (dataType === 'MODIS' || dataType === 'SMAP' || dataType === 'GPM_IMERG' || dataType === 'NASA_POWER_SOIL_MOISTURE' || dataType === 'NASA_POWER_PRECIPITATION') {
+      cacheLocationKey = `lat=${latitude},lon=${longitude},start=${startDate ?? 'latest'},end=${endDate ?? 'latest'}`
+    } else if (dataType === 'ECOSTRESS' || dataType === 'MERRA2') {
       // Normalize to location string when available, otherwise lat/lon
       if (typeof latitude === 'number' && typeof longitude === 'number') {
         cacheLocationKey = `lat=${latitude},lon=${longitude}`
@@ -188,15 +354,21 @@ Deno.serve(async (req: Request) => {
     }
 
     // Check cache first
-    const { data: cachedData } = await supabase
+    const { data: cachedData, error: cacheReadError } = await supabase
       .from('nasa_data_cache')
       .select('data')
       .eq('data_type', dataType)
       .eq('location', cacheLocationKey)
       .gte('expires_at', new Date().toISOString())
-      .single()
+      .order('expires_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
 
-    if (cachedData) {
+    if (cacheReadError) throw new Error(`NASA cache read failed: ${cacheReadError.message}`)
+
+    const cachedValue = cachedData?.data as { source?: string } | null
+    const requiredSource = LIVE_CACHE_SOURCES[dataType]
+    if (cachedData && (!requiredSource || cachedValue?.source === requiredSource)) {
       console.log(`Returning cached NASA ${dataType} data for ${location}`)
       return new Response(JSON.stringify(cachedData.data), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
@@ -205,8 +377,48 @@ Deno.serve(async (req: Request) => {
 
     // Data generation/fetch
     let nasaData: Record<string, unknown>
-    if (dataType === 'NASA_POWER') {
-      nasaData = await fetchNASAPower({ latitude, longitude, startDate, endDate, parameters })
+    const pointDataTypes = [
+      'NASA_POWER',
+      'MODIS',
+      'SMAP',
+      'GPM_IMERG',
+      'NASA_POWER_SOIL_MOISTURE',
+      'NASA_POWER_PRECIPITATION',
+    ]
+    if (pointDataTypes.includes(dataType)) {
+      if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+        return new Response(JSON.stringify({ error: 'Latitude and longitude are required for this NASA dataset' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
+
+      const pointArgs: NASAPowerArgs = { latitude, longitude, startDate, endDate, parameters }
+      if (dataType === 'NASA_POWER') {
+        nasaData = await fetchNASAPower(pointArgs)
+      } else if (dataType === 'MODIS') {
+        nasaData = await fetchModisNDVI(pointArgs)
+      } else if (dataType === 'NASA_POWER_SOIL_MOISTURE') {
+        nasaData = await fetchPowerRootZoneWetness(pointArgs)
+      } else if (dataType === 'NASA_POWER_PRECIPITATION') {
+        nasaData = await fetchPowerPrecipitation(pointArgs)
+      } else if (dataType === 'SMAP' || dataType === 'GPM_IMERG') {
+        const earthdataToken = Deno.env.get('NASA_EARTHDATA_TOKEN')
+        if (!earthdataToken) {
+          return new Response(JSON.stringify({ error: 'NASA Earthdata access is not configured' }), {
+            status: 503,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          })
+        }
+        nasaData = dataType === 'SMAP'
+          ? await fetchSmapRootZone(pointArgs, earthdataToken)
+          : await fetchGpmPrecipitation(pointArgs, earthdataToken)
+      } else {
+        return new Response(JSON.stringify({ error: 'Unsupported live NASA data type' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+      }
     } else {
       nasaData = {
         ...generateNASAData(dataType, location, startDate, endDate, latitude, longitude, parameters),
@@ -214,18 +426,30 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Cache the data
-    const expiresAt = new Date()
-    expiresAt.setHours(expiresAt.getHours() + 6) // Cache for 6 hours
-
-    await supabase
+    const cachedAt = new Date()
+    const expiresAt = new Date(cachedAt.getTime() + 6 * 60 * 60 * 1000)
+    const { data: existingCache, error: existingCacheError } = await supabase
       .from('nasa_data_cache')
-      .upsert({
-        data_type: dataType,
-        location: cacheLocationKey,
-        data: nasaData,
-        expires_at: expiresAt.toISOString()
-      })
+      .select('id')
+      .eq('data_type', dataType)
+      .eq('location', cacheLocationKey)
+      .order('cached_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (existingCacheError) throw new Error(`NASA cache lookup failed: ${existingCacheError.message}`)
+
+    const cacheRow = {
+      data_type: dataType,
+      location: cacheLocationKey,
+      data: nasaData,
+      cached_at: cachedAt.toISOString(),
+      expires_at: expiresAt.toISOString(),
+    }
+    const cacheWrite = existingCache
+      ? await supabase.from('nasa_data_cache').update(cacheRow).eq('id', existingCache.id)
+      : await supabase.from('nasa_data_cache').insert(cacheRow)
+    if (cacheWrite.error) throw new Error(`NASA cache write failed: ${cacheWrite.error.message}`)
 
     console.log(`Generated and cached NASA ${dataType} data for ${location}`)
 
@@ -248,43 +472,6 @@ function generateNASAData(dataType: string, location: string, startDate?: string
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
   
   switch (dataType) {
-    case 'MODIS':
-      // Vegetation health and crop monitoring
-      return {
-        type: 'MODIS_NDVI',
-        location: location,
-        timestamp: now.toISOString(),
-        data: {
-          ndvi_values: Array.from({ length: 30 }, (_, i) => ({
-            date: new Date(thirtyDaysAgo.getTime() + i * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            ndvi: 0.3 + Math.random() * 0.5, // NDVI range 0.3-0.8
-            vegetation_health: Math.random() > 0.2 ? 'Good' : 'Stressed'
-          })),
-          average_ndvi: 0.55,
-          trend: Math.random() > 0.5 ? 'Improving' : 'Declining',
-          crop_health_score: 75 + Math.random() * 20
-        }
-      }
-      
-    case 'SMAP':
-      // Soil moisture data
-      return {
-        type: 'SMAP_Soil_Moisture',
-        location: location,
-        timestamp: now.toISOString(),
-        data: {
-          soil_moisture_levels: Array.from({ length: 30 }, (_, i) => ({
-            date: new Date(thirtyDaysAgo.getTime() + i * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            moisture_percent: 15 + Math.random() * 25, // 15-40% moisture
-            depth_cm: 5,
-            status: Math.random() > 0.3 ? 'Adequate' : 'Low'
-          })),
-          average_moisture: 27.5,
-          irrigation_recommendation: Math.random() > 0.6 ? 'Recommended' : 'Not needed',
-          drought_risk: Math.random() > 0.7 ? 'High' : 'Low'
-        }
-      }
-      
     case 'GISS':
       // Climate and temperature data
       return {
@@ -382,25 +569,6 @@ function generateNASAData(dataType: string, location: string, startDate?: string
         }
       }
 
-    case 'GPM_IMERG':
-      // Global Precipitation Measurement
-      return {
-        type: 'GPM_Precipitation',
-        location: location,
-        latitude: latitude || 0,
-        longitude: longitude || 0,
-        timestamp: now.toISOString(),
-        data: {
-          precipitation_data: Array.from({ length: 30 }, (_, i) => ({
-            date: new Date(thirtyDaysAgo.getTime() + i * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            precipitation_mm: Math.random() * 15,
-            intensity: Math.random() > 0.8 ? 'Heavy' : Math.random() > 0.5 ? 'Moderate' : 'Light'
-          })),
-          monthly_total: 50 + Math.random() * 150,
-          drought_index: Math.random() > 0.3 ? 'Normal' : 'Dry'
-        }
-      }
-
     case 'MERRA2':
       // Modern-Era Retrospective Analysis
       return {
@@ -449,13 +617,13 @@ function generateNASAData(dataType: string, location: string, startDate?: string
         data: {
           available_layers: [
             'MODIS_Terra_NDVI_8Day',
-            'SMAP_L3_Passive_Soil_Moisture_Option3_RootZone',
-            'GPM_3IMERGHH_06_precipitation',
-            'ECOSTRESS_L2_LSTE_PT_JPL'
+            'SMAP_L4_Analyzed_Root_Zone_Soil_Moisture',
+            'IMERG_Precipitation_Rate_30min',
+            'MODIS_Terra_Land_Surface_Temp_Day'
           ],
           tile_services: {
-            wmts_endpoint: 'https://map1.vis.earthdata.nasa.gov/wmts-geo/1.0.0/',
-            projection: 'EPSG:4326',
+            wmts_endpoint: 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/',
+            projection: 'EPSG:3857',
             tile_format: 'PNG'
           },
           temporal_coverage: {

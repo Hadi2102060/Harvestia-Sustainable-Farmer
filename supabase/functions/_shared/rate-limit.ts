@@ -5,6 +5,18 @@ declare const Deno: {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const encoder = new TextEncoder();
 
+export function formatRateLimitSubject(digest: Uint8Array): string {
+  if (digest.length < 16) {
+    throw new RangeError('Rate-limit subject digest must contain at least 16 bytes');
+  }
+
+  const bytes = digest.slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const compact = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
+}
+
 function authenticatedUserId(req: Request): string | null {
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   const payload = token?.split('.')[1];
@@ -26,7 +38,7 @@ function authenticatedUserId(req: Request): string | null {
   }
 }
 
-async function requestSubject(req: Request, serviceRoleKey: string): Promise<string> {
+export async function requestSubject(req: Request, serviceRoleKey: string): Promise<string> {
   const userId = authenticatedUserId(req);
   if (userId) return userId;
 
@@ -44,11 +56,7 @@ async function requestSubject(req: Request, serviceRoleKey: string): Promise<str
   const digest = new Uint8Array(
     await crypto.subtle.sign('HMAC', key, encoder.encode(ipAddress)),
   );
-  const hex = Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0'));
-  hex[12] = `5${hex[12].slice(1)}`;
-  hex[16] = `${((parseInt(hex[16][0], 16) & 3) | 8).toString(16)}${hex[16].slice(1)}`;
-  const compact = hex.join('');
-  return `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
+  return formatRateLimitSubject(digest);
 }
 
 export async function enforceRateLimit(

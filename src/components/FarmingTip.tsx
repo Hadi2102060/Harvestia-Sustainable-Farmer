@@ -6,7 +6,7 @@ export const FarmingTip = () => {
     "Crop rotation helps maintain soil nutrients and reduces pest buildup naturally.",
     "Monitor soil moisture levels regularly - overwatering can be as harmful as underwatering.",
     "Companion planting can naturally deter pests and improve crop yields.",
-    "Use NASA SMAP data to optimize irrigation timing based on soil moisture patterns.",
+    "Use the NASA SMAP map layer to inspect soil moisture patterns when planning irrigation.",
     "MODIS vegetation indices help track crop health and predict harvest timing."
   ];
 

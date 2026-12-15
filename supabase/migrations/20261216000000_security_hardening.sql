@@ -253,7 +253,7 @@ BEGIN
 
   INSERT INTO public.rate_limits(user_id, resource, window_start, count)
   VALUES (p_user, resource, w_start, 1)
-  ON CONFLICT (user_id, resource, window_start)
+  ON CONFLICT ON CONSTRAINT rate_limits_user_id_resource_window_start_key
   DO UPDATE SET count = public.rate_limits.count + 1
   RETURNING count INTO new_count;
 

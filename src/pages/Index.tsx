@@ -1,19 +1,16 @@
 import { FarmingCard } from "@/components/FarmingCard";
 import { EnhancedFarmingCard } from "@/components/EnhancedFarmingCard";
-import { FarmingTip } from "@/components/FarmingTip";
 import { StatsCard } from "@/components/StatsCard";
 import { InteractiveChart } from "@/components/InteractiveChart";
 import { ProgressRing } from "@/components/ProgressRing";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
 import { useEffect, useRef, useState } from "react";
 import { Button } from '@/components/ui/button'
-import { AudioButton } from '@/components/ui/audio-button'
-import { useAudio } from '@/contexts/AudioContext'
 import { useLocalWeather } from '@/hooks/useLocalWeather'
+import { useGeolocationCoordinates } from '@/hooks/useGeolocationCoordinates'
 import { useAuth } from '@/hooks/useAuth'
 import { useUserProgress } from '@/hooks/useUserProgress'
 import { useNASAData } from '@/hooks/useNASAData'
-import { useAudioToast } from '@/hooks/use-audio-toast'
 import { 
   Sprout, 
   Droplets, 
@@ -23,14 +20,10 @@ import {
   BookOpen, 
   Trophy, 
   User,
-  Thermometer,
-  CloudRain,
-  Sun,
-  Wind,
-  Zap,
   Shield,
   Heart,
-  Target
+  Target,
+  Wind
 } from "lucide-react";
 import WeatherNow from '@/components/WeatherNow'
 import AICropAdvisor from '@/components/AICropAdvisor'
@@ -39,16 +32,26 @@ import { useTranslation } from 'react-i18next'
 import { ScanSearch, CalendarDays, CloudSun } from 'lucide-react'
 import SoilMoistureNow from '@/components/SoilMoistureNow'
 import DataSources from '@/components/DataSources'
+import FarmLocationPicker from '@/components/FarmLocationPicker'
 import { useDashboardStats } from '@/hooks/useDashboardStats'
 import SimulationPromo from '@/components/SimulationPromo'
 
 const Index = () => {
-  const { last, series, coords } = useLocalWeather()
-  const { achievementsCount, fieldsMonitored, waterEfficiency, sustainabilityScore, conditionsScore, farmHealth } = useDashboardStats()
+  const {
+    coords,
+    loading: locating,
+    source: locationSource,
+    setManualCoordinates,
+  } = useGeolocationCoordinates()
+  const {
+    last,
+    series,
+    loading: weatherLoading,
+    error: weatherError,
+    refresh: refreshWeather,
+  } = useLocalWeather(coords)
   const { courseProgress, storyProgress } = useUserProgress()
-  const { fetchMODISData, fetchGPMData } = useNASAData()
-  const { successToast, infoToast } = useAudioToast()
-  const { playButtonSound } = useAudio()
+  const { fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData } = useNASAData()
   
   // Refs for quick action smooth scroll
   const { t } = useTranslation()
@@ -83,65 +86,76 @@ const Index = () => {
   const farmHealthRef = useRef<HTMLDivElement | null>(null)
   const { profile, user } = useAuth()
 
-  // NDVI chart from MODIS (cached via edge) — dynamic replacement for static yield
   const [ndviSeries, setNdviSeries] = useState<Array<{ date: string; ndvi: number }>>([])
-  const [gpmToday, setGpmToday] = useState<number | null>(null)
+  const [soilMoistureSeries, setSoilMoistureSeries] = useState<Array<{ date: string; moisture_percent?: number | null }>>([])
+  const [precipitationSeries, setPrecipitationSeries] = useState<Array<{ date: string; precipitation_mm: number }>>([])
+  const [satelliteLoading, setSatelliteLoading] = useState(false)
+  const [satelliteRefresh, setSatelliteRefresh] = useState(0)
   useEffect(() => {
     let cancelled = false
     const run = async () => {
-      if (!coords) return
+      setNdviSeries([])
+      setSoilMoistureSeries([])
+      setPrecipitationSeries([])
+      if (!coords) {
+        setSatelliteLoading(false)
+        return
+      }
+
+      setSatelliteLoading(true)
       const loc = `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
-      const res = await fetchMODISData(loc) as { data?: { ndvi_values?: { date: string; ndvi: number }[] } } | null
-      if (!cancelled) {
-        const vals = res?.data?.ndvi_values || []
-        setNdviSeries(vals)
+      try {
+        const [modis, smap, gpm] = await Promise.all([
+          fetchMODISData(coords.lat, coords.lon, loc) as Promise<{ data?: { ndvi_values?: { date: string; ndvi: number }[] } } | null>,
+          fetchSoilMoistureData(coords.lat, coords.lon, loc) as Promise<{ data?: { soil_moisture_levels?: Array<{ date: string; moisture_percent?: number | null }> } } | null>,
+          fetchPrecipitationData(coords.lat, coords.lon, loc) as Promise<{ data?: { precipitation_data?: Array<{ date: string; precipitation_mm: number }> } } | null>,
+        ])
+        if (cancelled) return
+        setNdviSeries(modis?.data?.ndvi_values ?? [])
+        setSoilMoistureSeries(smap?.data?.soil_moisture_levels ?? [])
+        setPrecipitationSeries(gpm?.data?.precipitation_data ?? [])
+      } catch (error) {
+        console.error('Could not load homepage NASA observations', error)
+      } finally {
+        if (!cancelled) setSatelliteLoading(false)
       }
     }
-    run()
+    void run()
     return () => { cancelled = true }
-  }, [coords, fetchMODISData])
+  }, [coords, fetchMODISData, fetchSoilMoistureData, fetchPrecipitationData, satelliteRefresh])
 
-  // Fetch GPM rainfall to show in quick action (today's precip)
-  useEffect(() => {
-    let cancelled = false
-    const run = async () => {
-      if (!coords) return
-      const loc = `${coords.lat.toFixed(3)},${coords.lon.toFixed(3)}`
-      const res = await fetchGPMData(coords.lat, coords.lon, loc) as { data?: { precipitation_data?: { date: string; precipitation_mm: number }[] } } | null
-      if (cancelled) return
-      const arr = res?.data?.precipitation_data || []
-      if (arr.length) {
-        const last = arr[arr.length - 1]
-        setGpmToday(typeof last.precipitation_mm === 'number' ? last.precipitation_mm : null)
-      }
-    }
-    run()
-    return () => { cancelled = true }
-  }, [coords, fetchGPMData])
-  const ndviData = (ndviSeries && ndviSeries.length)
-    ? ndviSeries.slice(-14).map(d => ({ day: new Date(d.date).toLocaleDateString(undefined, { month: 'short', day: '2-digit' }), ndvi: Math.round(d.ndvi * 100) }))
-    : [
-        { day: 'Day 1', ndvi: 55 },
-        { day: 'Day 2', ndvi: 57 },
-        { day: 'Day 3', ndvi: 60 },
-        { day: 'Day 4', ndvi: 62 },
-        { day: 'Day 5', ndvi: 59 },
-        { day: 'Day 6', ndvi: 61 },
-        { day: 'Day 7', ndvi: 63 }
-      ]
+  const latestSoilMoisture = [...soilMoistureSeries].reverse().find(
+    point => typeof point.moisture_percent === 'number' && point.moisture_percent > -900,
+  ) ?? null
+  const latestPrecipitation = precipitationSeries[precipitationSeries.length - 1] ?? null
+  const soilMoistureObservation = latestSoilMoisture && typeof latestSoilMoisture.moisture_percent === 'number'
+    ? { date: latestSoilMoisture.date, value: latestSoilMoisture.moisture_percent }
+    : null
+  const precipitationObservation = latestPrecipitation
+    ? { date: latestPrecipitation.date, value: latestPrecipitation.precipitation_mm }
+    : null
+  const {
+    achievementsCount,
+    learningRecords,
+    avgRootZoneMoisture,
+    rootZoneMoistureScore,
+    sustainabilityScore,
+    conditionsScore,
+  } = useDashboardStats({
+    series,
+    soilMoistureLevels: soilMoistureSeries,
+    ndviValues: ndviSeries,
+    precipitationData: precipitationSeries,
+  })
+  const refreshHomeData = () => {
+    refreshWeather()
+    setSatelliteRefresh(version => version + 1)
+  }
 
-  // Quick Actions dynamic mini-metrics
-  const currentTemp = typeof last?.T2M === 'number' ? last.T2M : null
-  const windSpeed = typeof last?.WS2M === 'number' ? last.WS2M : null
-  const ndviLatest = ndviSeries.length ? (ndviSeries[ndviSeries.length - 1].ndvi * 100) : null
-  const ndviPrev = ndviSeries.length > 1 ? (ndviSeries[ndviSeries.length - 2].ndvi * 100) : null
-  const ndviTrend = (ndviLatest != null && ndviPrev != null) ? (ndviLatest >= ndviPrev ? 'up' : 'down') : null
-  const alertsCount = (
-    (typeof conditionsScore === 'number' && conditionsScore < 45 ? 1 : 0) +
-    (windSpeed != null && windSpeed > 8 ? 1 : 0) +
-    (gpmToday != null && gpmToday > 20 ? 1 : 0)
-  )
-  const fmt2 = (n: number | null) => n == null ? '—' : n.toFixed(2)
+  const ndviData = ndviSeries.slice(-14).map(d => ({
+    day: d.date,
+    ndvi: d.ndvi,
+  }))
 
   // Weekly Temperature (NASA POWER) with toggles for unit and range
   const [tempUnit, setTempUnit] = useState<'C' | 'F'>('C')
@@ -149,7 +163,7 @@ const Index = () => {
   const toUnit = (c: number) => tempUnit === 'C' ? c : (c * 9) / 5 + 32
   const lastN = (series && series.length > 0) ? series.slice(-tempRange) : []
   const weatherData = lastN.map(d => ({
-    day: new Date(d.date).toLocaleDateString(undefined, { weekday: 'short' }),
+    day: d.date,
     temp: typeof d.T2M === 'number' ? Number(toUnit(d.T2M).toFixed(2)) : null
   }))
   const weekAvg = (() => {
@@ -161,21 +175,25 @@ const Index = () => {
 
   const conditionLabel = typeof conditionsScore === 'number'
     ? (conditionsScore >= 80 ? 'Excellent' : conditionsScore >= 65 ? 'Good' : conditionsScore >= 45 ? 'Fair' : 'Poor')
-    : 'Loading'
+    : 'No NASA observations'
+  const nasaPowerObservationCount = series.reduce((count, day) => (
+    count + [day.T2M, day.RH2M, day.WS2M, day.ALLSKY_SFC_SW_DWN]
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value)).length
+  ), 0)
 
   const farmingModules = [
     {
       id: "crops",
       title: "Crop Management",
-      description: "Advanced monitoring and optimization of crop growth using real-time satellite data and AI-powered insights",
+      description: "Monitor crop conditions with NASA satellite observations and weather data; these are not real-time field sensors",
       icon: <Sprout className="h-8 w-8" />,
       color: "primary" as const,
       stats: [
-        { label: "Fields", value: String(fieldsMonitored || 0) },
-        { label: "Health", value: typeof conditionsScore === 'number' ? `${conditionsScore}%` : '—' }
+        { label: "Learning records", value: String(learningRecords) },
+        { label: "Environmental index", value: typeof conditionsScore === 'number' ? `${conditionsScore}%` : '—' }
       ],
       features: [
-        { label: "Real-time health monitoring", onClick: () => farmHealthRef.current?.scrollIntoView({ behavior: 'smooth' }) },
+        { label: "Satellite condition index", onClick: () => farmHealthRef.current?.scrollIntoView({ behavior: 'smooth' }) },
         { label: "Predictive yield analysis", onClick: () => navigate('/simulation') },
         { label: "Disease detection alerts", onClick: () => navigate('/disease-scanner') }
       ]
@@ -183,12 +201,12 @@ const Index = () => {
     {
       id: "irrigation", 
       title: "Smart Irrigation",
-      description: "Precision water management system powered by SMAP soil moisture data and weather forecasting",
+      description: "Precision water management informed by NASA SMAP root-zone moisture and NASA POWER weather data",
       icon: <Droplets className="h-8 w-8" />,
       color: "accent" as const,
       stats: [
-        { label: "Water Saved", value: typeof waterEfficiency === 'number' ? `${Math.max(0, waterEfficiency - 10)}%` : '—' },
-        { label: "Efficiency", value: typeof waterEfficiency === 'number' ? `${waterEfficiency}%` : '—' }
+        { label: "SMAP 7-reading mean", value: typeof avgRootZoneMoisture === 'number' ? `${avgRootZoneMoisture.toFixed(1)}%` : '—' },
+        { label: "Moisture score (heuristic)", value: typeof rootZoneMoistureScore === 'number' ? `${rootZoneMoistureScore}%` : '—' }
       ],
       features: [
         { label: "Automated scheduling", onClick: () => navigate('/crop-calendar') },
@@ -203,8 +221,8 @@ const Index = () => {
       icon: <Beef className="h-8 w-8" />,
       color: "secondary" as const,
       stats: [
-        { label: "Pastures", value: String(Math.max(1, (fieldsMonitored || 1) - 4)) },
-        { label: "Health", value: typeof conditionsScore === 'number' ? `${Math.min(100, Math.max(0, conditionsScore + 5))}%` : '—' }
+        { label: "Pastures", value: '—' },
+        { label: "Environmental index", value: typeof conditionsScore === 'number' ? `${conditionsScore}%` : '—' }
       ],
       features: [
         { label: "Grazing rotation planning", onClick: () => navigate('/livestock-grazing') },
@@ -215,12 +233,12 @@ const Index = () => {
     {
       id: "analytics",
       title: "Farm Analytics", 
-      description: "Comprehensive data insights and reporting from NASA climate datasets and IoT sensors",
+      description: "Data insights and reporting from available NASA climate and satellite observations",
       icon: <BarChart3 className="h-8 w-8" />,
       color: "muted" as const,
       stats: [
-        { label: "Data Points", value: series?.length ? String(series.length * 4) : '—' },
-        { label: "Accuracy", value: typeof sustainabilityScore === 'number' ? `${Math.min(100, Math.round((sustainabilityScore % 100)))}%` : '—' }
+        { label: "NASA POWER observations", value: String(nasaPowerObservationCount) },
+        { label: "Available NASA POWER days", value: String(series.length) }
       ],
       features: [
         { label: "Predictive modeling", onClick: () => navigate('/simulation') },
@@ -284,21 +302,6 @@ const Index = () => {
           {t('dashboard.heroSubtitle')}
         </p>
         
-        {/* Live Stats Banner */}
-        <div className="flex items-center justify-center space-x-8 py-4 px-6 bg-gradient-to-r from-primary/10 to-accent/10 rounded-full border border-primary/20">
-          <div className="flex items-center space-x-2">
-            <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-            <span className="text-sm font-medium">{t('dashboard.systemActive')}</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <Thermometer className="h-4 w-4 text-primary" />
-            <span className="text-sm">{typeof last?.T2M === 'number' ? `${last.T2M.toFixed(0)}°C` : '24°C'}</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <CloudRain className="h-4 w-4 text-accent" />
-            <span className="text-sm">{conditionLabel}</span>
-          </div>
-        </div>
       </div>
 
       {/* Quick Actions Bar */}
@@ -347,15 +350,37 @@ const Index = () => {
       {/* Simulation Promo */}
       <SimulationPromo />
 
-  {/* Live local conditions and soil moisture */}
+        <FarmLocationPicker
+          coords={coords}
+          source={locationSource}
+          locating={locating}
+          onSave={setManualCoordinates}
+        />
+
+        {/* Live local conditions and soil moisture */}
         <section ref={weatherRef} className="grid md:grid-cols-2 gap-4">
-          <WeatherNow />
-          <SoilMoistureNow />
+          <WeatherNow
+            coords={coords}
+            last={last}
+            loading={weatherLoading}
+            error={weatherError ? String(weatherError) : null}
+          />
+          <SoilMoistureNow
+            coords={coords}
+            last={latestSoilMoisture}
+            loading={satelliteLoading}
+          />
         </section>
 
-        {/* AI Smart Crop & Weather Advisor */}
+        {/* Rule-based NASA Crop & Weather Advisor */}
         <section>
-          <AICropAdvisor />
+          <AICropAdvisor
+            weather={last}
+            soilMoisture={soilMoistureObservation}
+            precipitation={precipitationObservation}
+            loading={locating || weatherLoading || satelliteLoading}
+            onRefresh={refreshHomeData}
+          />
         </section>
 
         
@@ -363,29 +388,30 @@ const Index = () => {
         {/* Enhanced Stats Grid */}
         <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatsCard
-            title={t('dashboard.fieldsMonitored')}
-            value={fieldsMonitored || 0}
+            title={t('dashboard.learningRecords')}
+            value={learningRecords}
             icon={Map}
-            trend={{ value: 8.5, isPositive: true }}
           />
           <StatsCard
-            title="Water Efficiency"
-            value={typeof waterEfficiency === 'number' ? `${waterEfficiency}%` : '—'}
+            title="SMAP Moisture Score (heuristic)"
+            value={typeof rootZoneMoistureScore === 'number' ? `${rootZoneMoistureScore}%` : '—'}
             icon={Droplets}
-            trend={{ value: 12.3, isPositive: true }}
           />
           <StatsCard
-            title="Sustainability Score"
-            value={sustainabilityScore || 0}
+            title="Sustainability Points"
+            value={sustainabilityScore}
             icon={Shield}
-            trend={{ value: 5.7, isPositive: true }}
           />
           <StatsCard
             title="Achievements"
-            value={achievementsCount || 0}
+            value={achievementsCount}
             icon={Trophy}
-            trend={{ value: 16.2, isPositive: true }}
           />
+          <p className="col-span-2 md:col-span-4 text-xs text-muted-foreground">
+            Moisture score = clamp(100 − 3 × |SMAP root-zone moisture − 30%|, 0–100); 30% is a generic threshold, not a crop-specific target.
+            Sustainability points = 100 × achievements + 120 × completed courses + 150 × certificates + 10 × recent mean NASA POWER solar exposure.
+            These are product heuristics, not measured efficiency or satellite accuracy.
+          </p>
         </section>
 
         {/* Progress Overview */}
@@ -420,14 +446,19 @@ const Index = () => {
           
           <div ref={farmHealthRef} className="bg-gradient-to-br from-card to-accent/5 p-6 rounded-xl border border-accent/20">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Farm Health</h3>
+              <h3 className="text-lg font-semibold">Environmental Conditions (heuristic)</h3>
               <Heart className="h-5 w-5 text-accent" />
             </div>
             <div className="flex items-center justify-center">
-              <ProgressRing progress={typeof farmHealth === 'number' ? farmHealth : 50} size={100} color="hsl(var(--accent))" />
+              {typeof conditionsScore === 'number'
+                ? <ProgressRing progress={conditionsScore} size={100} color="hsl(var(--accent))" />
+                : <span className="text-2xl font-bold text-muted-foreground">—</span>}
             </div>
             <p className="text-center text-sm text-muted-foreground mt-2">
-              {typeof farmHealth === 'number' ? conditionLabel : 'Calibrating conditions'}
+              {conditionLabel}
+            </p>
+            <p className="text-center text-xs text-muted-foreground mt-1">
+              Mean of available normalized NASA POWER, SMAP, MODIS, and GPM readings; not a direct field-health measurement.
             </p>
           </div>
           
@@ -462,14 +493,20 @@ const Index = () => {
 
         {/* Data Visualizations */}
         <section ref={analyticsRef} className="grid md:grid-cols-2 gap-6">
-          <InteractiveChart
-            title="Vegetation (NDVI) Trend"
-            description={ndviSeries.length ? "Latest NDVI from MODIS (cached)" : "Vegetation index (last days)"}
-            data={ndviData}
-            xKey="day"
-            yKey="ndvi"
-            type="line"
-          />
+          {ndviData.length ? (
+            <InteractiveChart
+              title="Vegetation (NDVI) Trend"
+              description="NASA MODIS MOD13Q1 16-day NDVI index (0–1)"
+              data={ndviData}
+              xKey="day"
+              yKey="ndvi"
+              type="line"
+            />
+          ) : (
+            <div className="flex min-h-[280px] items-center justify-center rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">
+              {coords ? "No valid MODIS NDVI observations are available for this location yet." : "Allow location access to load live MODIS NDVI for your area."}
+            </div>
+          )}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex gap-2">
@@ -484,7 +521,7 @@ const Index = () => {
             </div>
             <InteractiveChart
               title="Weekly Temperature"
-              description={weatherData.length ? `Daily temperature readings (NASA POWER) · Avg ${weekAvg}°${tempUnit}` : "Daily temperature readings"}
+              description={weekAvg != null ? `NASA POWER daily readings · ${tempRange}-day mean ${weekAvg}°${tempUnit}` : "No valid NASA POWER temperature readings for this range"}
               data={weatherData}
               xKey="day"
               yKey="temp"
@@ -493,9 +530,6 @@ const Index = () => {
             />
           </div>
         </section>
-
-        {/* Daily Farming Tip */}
-        <FarmingTip />
 
         {/* Enhanced Farming Modules Grid */}
         <section className="space-y-6">
@@ -532,29 +566,23 @@ const Index = () => {
         {/* Quick Actions */}
         <section className="bg-gradient-to-r from-primary/10 via-accent/10 to-secondary/10 p-6 rounded-xl border border-primary/20">
           <h3 className="text-xl font-semibold mb-4 flex items-center">
-            <Zap className="h-5 w-5 mr-2 text-primary animate-pulse" />
-            Quick Actions
+            Quick links
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <button onClick={() => { playButtonSound(); weatherRef.current?.scrollIntoView({ behavior: 'smooth' }); infoToast('Weather Section', 'Viewing current weather data') }} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-primary/20">
-              <Sun className="h-4 w-4 text-primary" />
+            <button onClick={() => weatherRef.current?.scrollIntoView({ behavior: 'smooth' })} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-primary/20">
               <span className="text-sm font-medium">Weather</span>
-              <span className="text-xs text-muted-foreground">{fmt2(currentTemp)}°C{gpmToday != null ? ` · ${fmt2(gpmToday)}mm` : ''}</span>
             </button>
-            <button onClick={() => { playButtonSound(); analyticsRef.current?.scrollIntoView({ behavior: 'smooth' }); infoToast('Analytics Section', 'Viewing farm analytics and NDVI data') }} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-accent/20">
+            <button onClick={() => analyticsRef.current?.scrollIntoView({ behavior: 'smooth' })} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-accent/20">
               <BarChart3 className="h-4 w-4 text-accent" />
               <span className="text-sm font-medium">Analytics</span>
-              <span className="text-xs text-muted-foreground">{ndviLatest != null ? `NDVI ${fmt2(ndviLatest)}% ${ndviTrend === 'up' ? '↑' : ndviTrend === 'down' ? '↓' : ''}` : '—'}</span>
             </button>
-            <button onClick={() => { playButtonSound(); weatherRef.current?.scrollIntoView({ behavior: 'smooth' }); infoToast('Wind Data', 'Checking wind conditions') }} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-secondary/20">
+            <button onClick={() => weatherRef.current?.scrollIntoView({ behavior: 'smooth' })} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-secondary/20">
               <Wind className="h-4 w-4 text-secondary" />
               <span className="text-sm font-medium">Wind</span>
-              <span className="text-xs text-muted-foreground">{fmt2(windSpeed)} m/s</span>
             </button>
-            <button onClick={() => { playButtonSound(); farmHealthRef.current?.scrollIntoView({ behavior: 'smooth' }); infoToast('Farm Alerts', `${alertsCount > 0 ? `${alertsCount} alerts found` : 'No alerts currently'}`) }} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-primary/20">
+            <button onClick={() => farmHealthRef.current?.scrollIntoView({ behavior: 'smooth' })} className="flex items-center justify-between p-3 bg-white/50 dark:bg-black/20 rounded-lg hover:bg-white/80 dark:hover:bg-black/40 transition-all duration-300 hover:scale-105 border border-primary/20">
               <Shield className="h-4 w-4 text-primary" />
               <span className="text-sm font-medium">Alerts</span>
-              <span className="text-xs text-muted-foreground">{alertsCount > 0 ? `${alertsCount}` : '0'}</span>
             </button>
           </div>
         </section>

@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useNASAData } from "@/hooks/useNASAData"
+import { useGeolocationCoordinates } from "@/hooks/useGeolocationCoordinates"
 import {
   LineChart,
   Line,
@@ -18,9 +19,9 @@ import {
   Pie,
   Cell,
 } from "recharts"
-import { Leaf, Droplets, ThermometerSun, Satellite, BarChart3, TrendingUp, TrendingDown, Minus } from "lucide-react"
+import { Leaf, Droplets, CloudRain, ThermometerSun, Satellite, BarChart3, TrendingUp, TrendingDown, Minus } from "lucide-react"
 
-export type DataType = "MODIS" | "SMAP" | "GISS" | "OCO-2" | "Landsat"
+export type DataType = "MODIS" | "SMAP" | "GPM_IMERG" | "GISS" | "OCO-2" | "Landsat"
 
 interface Props {
   dataType: DataType
@@ -32,13 +33,15 @@ interface Props {
 // Narrow data shapes per source for safe rendering
 interface ModisData {
   ndvi_values: Array<{ date: string; ndvi: number }>
-  average_ndvi: number
-  crop_health_score: number
+  average_ndvi: number | null
 }
-interface SmapData {
+interface SoilWetnessData {
   soil_moisture_levels: Array<{ date: string; moisture_percent: number }>
-  average_moisture: number
-  drought_risk: "Low" | "Medium" | "High" | string
+  average_moisture: number | null
+}
+interface GpmPrecipitationData {
+  precipitation_data: Array<{ date: string; precipitation_mm: number }>
+  monthly_total: number
 }
 interface GissData {
   temperature_data: Array<{ date: string; temp_celsius: number }>
@@ -55,13 +58,20 @@ interface LandsatData {
   land_health_index: number
 }
 
-type NasaBase = { timestamp?: string; data?: unknown }
+type NasaBase = {
+  timestamp?: string
+  source?: string
+  sourceNote?: string
+  dataset?: string
+  data?: unknown
+}
 
 const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#8884d8"] as const
 
 const dataTypeConfig = {
   MODIS: { icon: Leaf, color: "text-green-600", bgColor: "bg-green-100" },
   SMAP: { icon: Droplets, color: "text-blue-600", bgColor: "bg-blue-100" },
+  GPM_IMERG: { icon: CloudRain, color: "text-cyan-600", bgColor: "bg-cyan-100" },
   GISS: { icon: ThermometerSun, color: "text-orange-600", bgColor: "bg-orange-100" },
   "OCO-2": { icon: Satellite, color: "text-purple-600", bgColor: "bg-purple-100" },
   Landsat: { icon: BarChart3, color: "text-indigo-600", bgColor: "bg-indigo-100" },
@@ -72,20 +82,29 @@ type ConfigKey = keyof typeof dataTypeConfig
 export default function NASADataVisualization({ dataType, location = "global", title, description }: Props) {
   const [nasaData, setNasaData] = React.useState<NasaBase | null>(null)
   const { fetchNASAData, loading, error } = useNASAData()
+  const needsCoordinates = dataType === "MODIS" || dataType === "SMAP" || dataType === "GPM_IMERG"
+  const { coords, loading: locating } = useGeolocationCoordinates(needsCoordinates)
   const config = dataTypeConfig[dataType as ConfigKey]
   const IconComponent = config.icon
 
   React.useEffect(() => {
     let mounted = true
     const load = async () => {
-      const d = await fetchNASAData({ dataType, location })
+      setNasaData(null)
+      if (needsCoordinates && !coords) return
+      const d = await fetchNASAData({
+        dataType,
+        location,
+        latitude: coords?.lat,
+        longitude: coords?.lon,
+      })
       if (mounted) setNasaData(d as NasaBase)
     }
     load()
     return () => {
       mounted = false
     }
-  }, [dataType, location, fetchNASAData])
+  }, [dataType, location, fetchNASAData, needsCoordinates, coords])
 
   const renderChart = () => {
     if (!nasaData?.data) return null
@@ -105,38 +124,72 @@ export default function NASADataVisualization({ dataType, location = "global", t
             </ResponsiveContainer>
             <div className="grid grid-cols-2 gap-4">
               <div className="text-center">
-                <div className="text-2xl font-bold text-green-600">{(d.average_ndvi * 100).toFixed(1)}%</div>
-                <div className="text-sm text-muted-foreground">Vegetation Health</div>
+                <div className="text-2xl font-bold text-green-600">
+                  {typeof d.average_ndvi === "number" ? d.average_ndvi.toFixed(3) : "—"}
+                </div>
+                <div className="text-sm text-muted-foreground">Average NDVI</div>
               </div>
               <div className="text-center">
-                <div className="text-2xl font-bold">{d.crop_health_score.toFixed(0)}</div>
-                <div className="text-sm text-muted-foreground">Health Score</div>
+                <div className="text-2xl font-bold">{d.ndvi_values.length}</div>
+                <div className="text-sm text-muted-foreground">Valid 16-day composites</div>
               </div>
             </div>
           </div>
         )
       }
       case "SMAP": {
-        const d = nasaData.data as SmapData
+        const d = nasaData.data as SoilWetnessData
         return (
           <div className="space-y-4">
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={d.soil_moisture_levels}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="date" />
-                <YAxis />
+                <YAxis unit="%" />
                 <Tooltip />
                 <Bar dataKey="moisture_percent" fill="#2563eb" />
               </BarChart>
             </ResponsiveContainer>
             <div className="grid grid-cols-2 gap-4">
               <div className="text-center">
-                <div className="text-2xl font-bold text-blue-600">{d.average_moisture.toFixed(1)}%</div>
-                <div className="text-sm text-muted-foreground">Avg Moisture</div>
+                <div className="text-2xl font-bold text-blue-600">
+                  {typeof d.average_moisture === "number" ? d.average_moisture.toFixed(1) : "—"}%
+                </div>
+                <div className="text-sm text-muted-foreground">Mean across returned observations</div>
               </div>
               <div className="text-center">
-                <Badge variant={d.drought_risk === "High" ? "destructive" : "secondary"}>{d.drought_risk} Risk</Badge>
+                <div className="text-2xl font-bold">
+                  {d.soil_moisture_levels.length
+                    ? `${d.soil_moisture_levels[d.soil_moisture_levels.length - 1].moisture_percent.toFixed(1)}%`
+                    : "—"}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Latest of {d.soil_moisture_levels.length} readings
+                  {d.soil_moisture_levels.length ? ` · ${d.soil_moisture_levels[d.soil_moisture_levels.length - 1].date}` : ""}
+                </div>
               </div>
+            </div>
+          </div>
+        )
+      }
+      case "GPM_IMERG": {
+        const d = nasaData.data as GpmPrecipitationData
+        return (
+          <div className="space-y-4">
+            <ResponsiveContainer width="100%" height={250}>
+              <BarChart data={d.precipitation_data}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" />
+                <YAxis unit=" mm" />
+                <Tooltip />
+                <Bar dataKey="precipitation_mm" fill="#0891b2" />
+              </BarChart>
+            </ResponsiveContainer>
+            <div className="text-center">
+              <div className="text-2xl font-bold text-cyan-600">
+                {typeof d.monthly_total === "number" ? d.monthly_total.toFixed(1) : "—"} mm
+              </div>
+              <div className="text-sm text-muted-foreground">Rainfall in returned period (from 30-minute GPM rates)</div>
             </div>
           </div>
         )
@@ -240,6 +293,21 @@ export default function NASADataVisualization({ dataType, location = "global", t
     }
   }
 
+  const source = nasaData?.source
+  const dataset = nasaData?.dataset
+  const sourceLabel = source === "NASA MODIS / ORNL DAAC"
+    ? "NASA MODIS · MOD13Q1"
+    : source === "NASA SMAP L4 / NSIDC DAAC"
+      ? "NASA SMAP L4 · 3-hourly"
+      : source === "NASA GPM IMERG Early / GES DISC"
+        ? "NASA GPM IMERG Early · 30-minute"
+    : source === "NASA POWER API"
+      ? `NASA POWER · ${dataset ?? "API"}`
+      : `NASA ${dataType}`
+  const locationName = needsCoordinates && coords
+    ? `${coords.lat.toFixed(3)}, ${coords.lon.toFixed(3)}`
+    : location
+
   return (
     <Card>
       <CardHeader>
@@ -250,17 +318,19 @@ export default function NASADataVisualization({ dataType, location = "global", t
           <div className="flex-1">
             <CardTitle className="flex items-center space-x-2">
               <span>{title}</span>
-              <Badge variant="outline" className="text-xs">NASA {dataType}</Badge>
-              <Badge variant="secondary" className="text-xs">Synthetic demo</Badge>
+              <Badge variant="outline" className="text-xs">{sourceLabel}</Badge>
+              {source === "synthetic-demo" && <Badge variant="secondary" className="text-xs">Synthetic demo</Badge>}
             </CardTitle>
             <CardDescription>
-              {description} Demo values are synthetic; this card is not showing a live satellite retrieval.
+              {description}
+              {typeof nasaData?.sourceNote === "string" && ` ${nasaData.sourceNote}`}
+              {source === "synthetic-demo" && " Demo values are synthetic; this card is not showing a live satellite retrieval."}
             </CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent>
-        {loading && (
+        {(loading || (needsCoordinates && locating)) && (
           <div className="space-y-3">
             <Skeleton className="h-[250px] w-full" />
             <div className="grid grid-cols-2 gap-4">
@@ -276,12 +346,24 @@ export default function NASADataVisualization({ dataType, location = "global", t
           </Alert>
         )}
 
-        {!loading && !error && renderChart()}
+        {needsCoordinates && !locating && !coords && (
+          <Alert>
+            <AlertDescription>Location could not be determined. Allow location access or check your network, then reload to retrieve local NASA data.</AlertDescription>
+          </Alert>
+        )}
+
+        {!loading && !error && !locating && (!needsCoordinates || coords) && renderChart()}
+
+        {!loading && !error && !locating && (!needsCoordinates || coords) && !nasaData?.data && (
+          <Alert>
+            <AlertDescription>No observations returned. Check Supabase configuration and try again later.</AlertDescription>
+          </Alert>
+        )}
 
         {!loading && !error && nasaData && (
           <div className="mt-4 pt-4 border-t">
             <div className="flex justify-between items-center text-sm text-muted-foreground">
-              <span>Data Location: {location}</span>
+              <span>Data Location: {locationName}</span>
               <span>Last Updated: {nasaData.timestamp ? new Date(nasaData.timestamp).toLocaleDateString() : '-'}
               </span>
             </div>

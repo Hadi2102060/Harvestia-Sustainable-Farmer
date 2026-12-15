@@ -91,7 +91,7 @@ export const OutcomesPanel: React.FC<OutcomesPanelProps> = ({
   const performanceData = [
     { name: 'Yield', value: data.yield, target: data.targetYield, color: CHART_COLORS.primary },
     { name: 'Soil Moisture', value: data.soilMoisture, target: 30, color: CHART_COLORS.secondary },
-    { name: 'Water Use Efficiency', value: 100 - data.etGap, target: 80, color: CHART_COLORS.accent }
+    { name: 'ET efficiency proxy', value: 100 - data.etGap, target: 80, color: CHART_COLORS.accent }
   ]
 
   const financialData = [
@@ -126,7 +126,7 @@ export const OutcomesPanel: React.FC<OutcomesPanelProps> = ({
             <div className="text-4xl font-bold" style={{ color: scoreGrade.color }}>
               {data.totalScore}%
             </div>
-            <p className="text-sm text-muted-foreground">Overall Farm Score</p>
+            <p className="text-sm text-muted-foreground">Scenario score (heuristic)</p>
             <Progress value={data.totalScore} className="w-full h-3" />
           </div>
 
@@ -165,7 +165,7 @@ export const OutcomesPanel: React.FC<OutcomesPanelProps> = ({
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <TrendingUp className="h-4 w-4" style={{ color: getHealthColor(etEfficiency) }} />
-                <span className="text-sm font-medium">Water Efficiency</span>
+                <span className="text-sm font-medium">ET efficiency proxy</span>
               </div>
               <div className="text-2xl font-bold">
                 {(100 - data.etGap).toFixed(0)}%
@@ -321,14 +321,14 @@ export const OutcomesPanel: React.FC<OutcomesPanelProps> = ({
             </div>
 
             <div className="space-y-2">
-              <h4 className="text-sm font-medium">Sustainability Score</h4>
+              <h4 className="text-sm font-medium">Scenario sustainability estimate</h4>
               <div className="text-xl font-bold text-primary">
                 {Math.max(0, 100 - data.nitrogenLeached - (data.etGap / 2)).toFixed(0)}%
               </div>
               <div className="flex items-center gap-1">
                 <CheckCircle className="h-4 w-4 text-primary" />
                 <span className="text-xs text-muted-foreground">
-                  Balanced approach
+                  Derived from simulated leaching and ET gap
                 </span>
               </div>
             </div>

@@ -139,7 +139,7 @@ export default function ChapterContent() {
             'Slowly, the farm breathes easier—less water, same vigor.'
           ],
           highlights: commonHighlights([
-            { icon: <Droplets className="h-4 w-4" />, text: 'Use SMAP soil moisture to time irrigation precisely.' },
+            { icon: <Droplets className="h-4 w-4" />, text: 'Use NASA SMAP L4 root-zone soil moisture to time irrigation precisely.' },
             { icon: <CloudRain className="h-4 w-4" />, text: 'Group fields by water need, not location.' },
             { icon: <Map className="h-4 w-4" />, text: 'Rotate watering direction to reduce runoff.' },
             { icon: <Leaf className="h-4 w-4" />, text: 'Mulch beds to lock moisture and cool root zones.' },
@@ -148,8 +148,8 @@ export default function ChapterContent() {
             <NASADataVisualization
               dataType="SMAP"
               location="Green Valley Farm"
-              title="Soil Moisture Map"
-              description="Target irrigation only where it matters."
+              title="SMAP Root-zone Soil Moisture"
+              description="NASA SMAP L4 3-hourly root-zone soil moisture at your detected location."
             />
           ),
           checklist: [
@@ -172,10 +172,10 @@ export default function ChapterContent() {
           ]),
           viz: (
             <NASADataVisualization
-              dataType="GISS"
+              dataType="GPM_IMERG"
               location="Green Valley Farm"
-              title="Rainfall & Temperature Trends"
-              description="Pick a planting window with fewer extremes."
+              title="GPM IMERG Rainfall"
+              description="NASA GPM IMERG Early 30-minute precipitation rates aggregated to daily totals."
             />
           ),
           checklist: [

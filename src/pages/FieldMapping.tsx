@@ -81,7 +81,7 @@ export default function FieldMapping() {
             <CardTitle className="text-sm">স্যাটেলাইট রেজোলিউশন</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            NASA MODIS / SMAP + MapLibre
+            NASA GIBS MODIS / SMAP / GPM + MapLibre
           </CardContent>
         </Card>
       </div>
