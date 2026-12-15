@@ -271,7 +271,7 @@ export default function ChapterContent() {
                 </div>
                 <div>
                   <h1 className="text-2xl font-bold">Chapter {chapter.chapter_number}: {chapter.title}</h1>
-                  <p className="text-muted-foreground mt-1">{content?.hero?.subtitle || chapter.description}</p>
+                  <p className="text-muted-foreground mt-1">{chapter.content?.heading || content?.hero?.subtitle || chapter.description}</p>
                 </div>
               </div>
             </div>
@@ -285,20 +285,25 @@ export default function ChapterContent() {
               {/* Narrative */}
               <div className="p-4 rounded-lg border bg-background space-y-3">
                 <h3 className="font-semibold flex items-center gap-2"><BookOpen className="h-4 w-4" /> Story</h3>
-                {(content?.narrative || []).map((p, i) => (
+                {chapter.content?.sections?.length ? chapter.content.sections.map((section, i) => (
+                  <div key={`${section.title}-${i}`} className="space-y-1">
+                    <h4 className="text-sm font-medium">{section.title}</h4>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{section.text}</p>
+                  </div>
+                )) : (content?.narrative || []).map((p, i) => (
                   <p key={i} className="text-sm text-muted-foreground leading-relaxed">{p}</p>
                 ))}
               </div>
               {/* Highlights */}
-              <div className="p-4 rounded-lg border bg-background">
+              {!chapter.content?.sections?.length && <div className="p-4 rounded-lg border bg-background">
                 <h3 className="font-semibold flex items-center gap-2 mb-2"><Sparkles className="h-4 w-4" /> Highlights</h3>
                 {content?.highlights}
-              </div>
+              </div>}
               {/* Visualization */}
-              <div className="p-4 rounded-lg border bg-background">
+              {!chapter.content?.sections?.length && <div className="p-4 rounded-lg border bg-background">
                 <h3 className="font-semibold flex items-center gap-2 mb-2"><Map className="h-4 w-4" /> NASA Insight</h3>
                 {content?.viz}
-              </div>
+              </div>}
             </div>
             <div className="space-y-4">
               {/* Checklist-driven progress */}
@@ -307,7 +312,7 @@ export default function ChapterContent() {
                 <Progress value={pct} />
                 <p className="text-xs text-muted-foreground mt-1">{pct}% complete</p>
                 <div className="mt-3 space-y-2">
-                  {(content?.checklist || []).map((item, idx) => (
+                  {(chapter.content?.checklist || content?.checklist || []).map((item, idx) => (
                     <label key={idx} className="flex items-start gap-2 text-sm">
                       <input
                         type="checkbox"

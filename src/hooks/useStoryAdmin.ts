@@ -15,6 +15,7 @@ export interface StoryChapter {
   content?: {
     heading: string
     sections: Array<{ title: string; text: string }>
+    checklist?: string[]
   }
   nasa_data_integration?: Json
   created_at: string
