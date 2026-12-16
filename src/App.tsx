@@ -79,6 +79,7 @@ function AppContent() {
     <BrowserRouter>
       <Routes>
         <Route path="/auth" element={<Auth />} />
+        <Route path="/admin/login" element={<Auth adminMode />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/docs" element={<Docs />} />
         <Route path="/" element={<LayoutWrapper />}>
