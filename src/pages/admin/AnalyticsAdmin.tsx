@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { BarChart3, Download, Users, Award, BookOpen, MessageSquare, RefreshCw } from 'lucide-react';
+import { BarChart3, Download, Users, Award, BookOpen, MessageSquare } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -27,11 +27,12 @@ export default function AnalyticsAdmin() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const hasLoadedReport = useRef(false);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      setLoading(true);
+      if (!hasLoadedReport.current) setLoading(true);
       setErrorMessage(null);
       try {
         const { data, error } = await supabase.rpc('get_admin_analytics');
@@ -55,6 +56,7 @@ export default function AnalyticsAdmin() {
             visitors: metrics.visitors,
             pageViews: metrics.page_views,
           });
+          hasLoadedReport.current = true;
         }
       } catch (reason) {
         if (active) {
@@ -132,12 +134,8 @@ export default function AnalyticsAdmin() {
             </p>
           </div>
         </div>
-        <Button onClick={exportCsv} variant="outline" disabled={!report || loading}>
+        <Button onClick={exportCsv} variant="outline" disabled={!report}>
           <Download className="h-4 w-4 mr-2" /> Export CSV Report
-        </Button>
-        <Button onClick={() => setRefreshKey((key) => key + 1)} variant="outline" disabled={loading}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          {loading ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
 

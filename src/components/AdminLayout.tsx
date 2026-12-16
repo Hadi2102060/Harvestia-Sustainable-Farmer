@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate, Navigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, useNavigate, Navigate, useLocation, useOutlet } from 'react-router-dom';
 import {
   LayoutDashboard,
   BookOpen,
@@ -43,6 +43,37 @@ const ADMIN_ACCOUNT_NAV = [
 ];
 
 const ADMIN_ONLY_PATHS = ['/admin/users', '/admin/profile', '/admin/health'];
+
+function AdminOutletCache({ isAdmin }: { isAdmin: boolean }) {
+  const location = useLocation();
+  const outlet = useOutlet({ isAdmin });
+  const [cachedOutlets, setCachedOutlets] = useState(() => new Map<string, React.ReactNode>([[location.pathname, outlet]]));
+
+  useEffect(() => {
+    setCachedOutlets((current) => {
+      if (current.has(location.pathname)) return current;
+      return new Map(current).set(location.pathname, outlet);
+    });
+  }, [location.pathname, outlet]);
+
+  const outlets = new Map(cachedOutlets);
+  if (!outlets.has(location.pathname)) outlets.set(location.pathname, outlet);
+
+  return (
+    <>
+      {[...outlets].map(([path, element]) => {
+        const isCurrentRoute = path === location.pathname;
+        return (
+          <div key={path} hidden={!isCurrentRoute}>
+            <Suspense fallback={isCurrentRoute ? <div className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground">Loading admin page…</div> : null}>
+              {element}
+            </Suspense>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -280,9 +311,7 @@ export const AdminLayout: React.FC = () => {
         </header>
 
         <main className="min-h-0 flex-1 w-full overflow-x-hidden p-4 sm:p-6 lg:p-8">
-          <Suspense fallback={<div className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground">Loading admin page…</div>}>
-            <Outlet context={{ isAdmin }} />
-          </Suspense>
+          <AdminOutletCache key={`${userId}:${adminRole}`} isAdmin={isAdmin} />
         </main>
         <footer className="flex items-center justify-between gap-3 border-t bg-background/70 px-4 py-2 text-[10px] text-muted-foreground sm:px-6">
           <span>Harvestia Admin · {new Date().getFullYear()}</span>

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   draftRow: null as any,
   toast: vi.fn(),
+  analyticsRouteMounts: vi.fn(),
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabase: {} as any,
 }))
@@ -83,6 +84,13 @@ const sampleContent: ProjectDocumentationContent = {
   changelog: [],
 }
 
+function AnalyticsRouteContent() {
+  React.useEffect(() => {
+    mocks.analyticsRouteMounts()
+  }, [])
+  return <div>Analytics content</div>
+}
+
 function seedRows() {
   mocks.publicRow = {
     id: 'harvestia', published_content: sampleContent, is_published: true,
@@ -103,7 +111,7 @@ function renderAdmin(initialEntry = '/admin/docs') {
         <Route path="/admin/login" element={<div>Admin sign in</div>} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<div>Admin dashboard</div>} />
-          <Route path="analytics" element={<div>Analytics content</div>} />
+          <Route path="analytics" element={<AnalyticsRouteContent />} />
           <Route path="docs" element={<DocumentationAdmin />} />
           <Route path="users" element={<div>User management private</div>} />
           <Route path="profile" element={<div>Admin profile private</div>} />
@@ -240,6 +248,11 @@ describe('project documentation module', () => {
     expect(await screen.findByText('Analytics content')).toBeInTheDocument()
     expect(screen.getByText('Harvestia control center')).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Admin management' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Overview' }))
+    expect(await screen.findByText('Admin dashboard')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Site Analytics & Reports' }))
+    expect(await screen.findByText('Analytics content')).toBeInTheDocument()
+    expect(mocks.analyticsRouteMounts).toHaveBeenCalledTimes(1)
   })
 
   it.each([
