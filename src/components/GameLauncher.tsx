@@ -1,10 +1,15 @@
 import { useState } from 'react'
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Play, ExternalLink, Gamepad2, Clock, Users, Star, Info } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Play, ExternalLink, Gamepad2, Clock, Info, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+
+export interface GameRatingResult {
+  success: boolean
+  message: string
+}
 
 interface GameData {
   id: number
@@ -13,12 +18,13 @@ interface GameData {
   category: string
   difficulty: string
   duration: string
-  highScore: number
-  players: number
-  rating: number
+  highScore?: number
   gameUrl?: string
   isUnityGame: boolean
+  isAvailable?: boolean
   gameId: string
+  ratingAverage?: number
+  ratingCount?: number
   color?: string
   icon?: React.ComponentType<{ className?: string }>
 }
@@ -26,14 +32,32 @@ interface GameData {
 interface GameLauncherProps {
   game: GameData
   onGameClick: (game: GameData) => void
+  canRate?: boolean
+  onRateGame?: (gameId: string, rating: number) => Promise<GameRatingResult>
 }
 
-export function GameLauncher({ game, onGameClick }: GameLauncherProps) {
+export function GameLauncher({ game, onGameClick, canRate = false, onRateGame }: GameLauncherProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [selectedRating, setSelectedRating] = useState<number | null>(null)
+  const [ratingSaving, setRatingSaving] = useState(false)
+  const [ratingFeedback, setRatingFeedback] = useState<GameRatingResult | null>(null)
 
   const handlePlayGame = () => {
     onGameClick(game)
     setIsDialogOpen(false)
+  }
+
+  const handleRateGame = async (rating: number) => {
+    if (!onRateGame) return
+    setRatingSaving(true)
+    setRatingFeedback(null)
+    try {
+      const result = await onRateGame(game.gameId, rating)
+      setRatingFeedback(result)
+      if (result.success) setSelectedRating(rating)
+    } finally {
+      setRatingSaving(false)
+    }
   }
 
   const getDifficultyColor = (difficulty: string) => {
@@ -99,14 +123,6 @@ export function GameLauncher({ game, onGameClick }: GameLauncherProps) {
                   <Clock className="h-3 w-3" />
                   <span>{game.duration}</span>
                 </div>
-                <div className="flex items-center space-x-1">
-                  <Users className="h-3 w-3" />
-                  <span>{game.players.toLocaleString()}</span>
-                </div>
-                <div className="flex items-center space-x-1">
-                  <Star className="h-3 w-3 fill-current text-yellow-400" />
-                  <span>{game.rating}</span>
-                </div>
               </div>
             </div>
             
@@ -114,9 +130,9 @@ export function GameLauncher({ game, onGameClick }: GameLauncherProps) {
               <Badge className={getDifficultyColor(game.difficulty)} variant="secondary">
                 {game.difficulty}
               </Badge>
-              <span className="text-xs font-medium text-muted-foreground">
+              {typeof game.highScore === 'number' && <span className="text-xs font-medium text-muted-foreground">
                 Best: {game.highScore.toLocaleString()}
-              </span>
+              </span>}
             </div>
           </CardContent>
         </Card>
@@ -133,6 +149,7 @@ export function GameLauncher({ game, onGameClick }: GameLauncherProps) {
             </div>
             <span>{game.title}</span>
           </DialogTitle>
+          <DialogDescription>{game.description}</DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4">
@@ -158,27 +175,61 @@ export function GameLauncher({ game, onGameClick }: GameLauncherProps) {
                 <span>{game.duration}</span>
               </p>
             </div>
-            <div>
-              <label className="font-medium text-muted-foreground">Rating</label>
-              <p className="flex items-center space-x-1">
-                <Star className="h-3 w-3 fill-current text-yellow-400" />
-                <span>{game.rating}/5.0</span>
-              </p>
-            </div>
           </div>
-          
-          <div className="bg-muted/50 p-3 rounded-lg">
-            <div className="flex items-center justify-between text-sm">
-              <span>Players: <strong>{game.players.toLocaleString()}</strong></span>
-              <span>High Score: <strong>{game.highScore.toLocaleString()}</strong></span>
+
+          <section className="space-y-2 border-t pt-4" aria-label="Game rating">
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="font-medium">Average rating</span>
+              <span className="text-muted-foreground">
+                {game.ratingCount
+                  ? `${game.ratingAverage?.toFixed(1)} / 5 (${game.ratingCount})`
+                  : 'No ratings yet'}
+              </span>
             </div>
-          </div>
+            {canRate && onRateGame ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {selectedRating ? `Your rating: ${selectedRating} out of 5` : 'Rate this game'}
+                </p>
+                <div className="flex gap-1" role="group" aria-label={`Rate ${game.title}`}>
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <Button
+                      key={rating}
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`${rating} out of 5 stars`}
+                      disabled={ratingSaving}
+                      onClick={() => void handleRateGame(rating)}
+                    >
+                      <Star className={cn(
+                        'h-5 w-5',
+                        selectedRating !== null && rating <= selectedRating && 'fill-current text-amber-500',
+                      )} />
+                    </Button>
+                  ))}
+                </div>
+                {ratingFeedback && (
+                  <p role={ratingFeedback.success ? 'status' : 'alert'} className={cn(
+                    'text-sm',
+                    ratingFeedback.success ? 'text-emerald-700' : 'text-destructive',
+                  )}>
+                    {ratingFeedback.message}
+                  </p>
+                )}
+              </>
+            ) : !game.isAvailable ? (
+              <p className="text-xs text-muted-foreground">Ratings will be available when this game launches.</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">Sign in to rate this game.</p>
+            )}
+          </section>
           
           <div className="flex space-x-2">
             <Button 
               onClick={handlePlayGame}
               className="flex-1"
-              disabled={!game.isUnityGame && !game.gameUrl}
+              disabled={!game.isUnityGame && !game.gameUrl && !game.isAvailable}
             >
               {game.isUnityGame && game.gameUrl ? (
                 <>
@@ -188,7 +239,7 @@ export function GameLauncher({ game, onGameClick }: GameLauncherProps) {
               ) : (
                 <>
                   <Play className="h-4 w-4 mr-2" />
-                  {game.isUnityGame ? 'Coming Soon' : 'View Details'}
+                  {game.isAvailable ? 'Play Game' : game.isUnityGame ? 'Coming Soon' : 'View Details'}
                 </>
               )}
             </Button>

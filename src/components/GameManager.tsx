@@ -12,7 +12,6 @@ import {
   SortAsc, 
   Grid3x3, 
   List, 
-  Star, 
   Users, 
   Clock,
   Trophy,
@@ -22,6 +21,7 @@ import {
   Zap
 } from "lucide-react"
 import { GameLauncher } from './GameLauncher'
+import type { GameRatingResult } from './GameLauncher'
 import { UnityGameIntegration } from './UnityGameIntegration'
 
 interface Game {
@@ -31,12 +31,13 @@ interface Game {
   category: string
   difficulty: string
   duration: string
-  highScore: number
-  players: number
-  rating: number
+  highScore?: number
   gameUrl?: string
   isUnityGame: boolean
+  isAvailable?: boolean
   gameId: string
+  ratingAverage?: number
+  ratingCount?: number
   color: string
   icon: React.ComponentType<{ className?: string }>
 }
@@ -44,15 +45,22 @@ interface Game {
 interface GameManagerProps {
   games: Game[]
   onGameClick: (game: Game) => void
+  globalStats?: {
+    totalPlayers: number
+    totalPlays: number
+    highestScore: number
+  } | null
+  canRateGames?: boolean
+  onRateGame?: (gameId: string, rating: number) => Promise<GameRatingResult>
 }
 
 type ViewMode = 'grid' | 'list'
-type SortBy = 'rating' | 'players' | 'title' | 'difficulty'
+type SortBy = 'title' | 'difficulty'
 type FilterBy = 'all' | 'unity' | 'quiz' | 'simulation' | 'educational'
 
-export function GameManager({ games, onGameClick }: GameManagerProps) {
+export function GameManager({ games, onGameClick, globalStats, canRateGames = false, onRateGame }: GameManagerProps) {
   const [searchTerm, setSearchTerm] = useState('')
-  const [sortBy, setSortBy] = useState<SortBy>('rating')
+  const [sortBy, setSortBy] = useState<SortBy>('title')
   const [filterBy, setFilterBy] = useState<FilterBy>('all')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [selectedGame, setSelectedGame] = useState<Game | null>(null)
@@ -87,10 +95,6 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
     // Apply sorting
     filtered.sort((a, b) => {
       switch (sortBy) {
-        case 'rating':
-          return b.rating - a.rating
-        case 'players':
-          return b.players - a.players
         case 'title':
           return a.title.localeCompare(b.title)
         case 'difficulty': {
@@ -164,8 +168,6 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
                 <SelectValue placeholder="Sort by" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="rating">Rating</SelectItem>
-                <SelectItem value="players">Players</SelectItem>
                 <SelectItem value="title">Title</SelectItem>
                 <SelectItem value="difficulty">Difficulty</SelectItem>
               </SelectContent>
@@ -209,6 +211,8 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
                   key={game.id}
                   game={game}
                   onGameClick={handleGameSelect}
+                  canRate={canRateGames && Boolean(game.isAvailable)}
+                  onRateGame={onRateGame}
                 />
               ))}
             </div>
@@ -232,14 +236,6 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
                       
                       <div className="flex items-center space-x-4 text-sm text-muted-foreground">
                         <div className="flex items-center space-x-1">
-                          <Star className="h-3 w-3 fill-current text-yellow-400" />
-                          <span>{game.rating}</span>
-                        </div>
-                        <div className="flex items-center space-x-1">
-                          <Users className="h-3 w-3" />
-                          <span>{game.players.toLocaleString()}</span>
-                        </div>
-                        <div className="flex items-center space-x-1">
                           <Clock className="h-3 w-3" />
                           <span>{game.duration}</span>
                         </div>
@@ -250,10 +246,10 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
                       
                       <AudioButton 
                         onClick={() => handleGameSelect(game)}
-                        disabled={!game.isUnityGame && !game.gameUrl}
+                        disabled={!game.isUnityGame && !game.gameUrl && !game.isAvailable}
                         soundType={game.isUnityGame ? 'button' : 'notification'}
                       >
-                        {game.isUnityGame ? 'Play' : 'View'}
+                        {game.isUnityGame || game.isAvailable ? 'Play' : 'View'}
                       </AudioButton>
                     </div>
                   </CardContent>
@@ -270,6 +266,8 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
                 key={game.id}
                 game={game}
                 onGameClick={handleGameSelect}
+                canRate={canRateGames && Boolean(game.isAvailable)}
+                onRateGame={onRateGame}
               />
             ))}
           </div>
@@ -282,6 +280,8 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
                 key={game.id}
                 game={game}
                 onGameClick={handleGameSelect}
+                canRate={canRateGames && Boolean(game.isAvailable)}
+                onRateGame={onRateGame}
               />
             ))}
           </div>
@@ -313,7 +313,7 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {games.reduce((sum, game) => sum + game.players, 0).toLocaleString()}
+                  {globalStats?.totalPlayers.toLocaleString() ?? '—'}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Across all games
@@ -324,16 +324,16 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium flex items-center">
-                  <Star className="h-4 w-4 mr-2" />
-                  Avg Rating
+                  <Gamepad2 className="h-4 w-4 mr-2" />
+                  Total Plays
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {(games.reduce((sum, game) => sum + game.rating, 0) / games.length).toFixed(1)}
+                  {globalStats?.totalPlays.toLocaleString() ?? '—'}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Out of 5.0
+                  Completed and recorded
                 </p>
               </CardContent>
             </Card>
@@ -347,7 +347,7 @@ export function GameManager({ games, onGameClick }: GameManagerProps) {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {Math.max(...games.map(game => game.highScore)).toLocaleString()}
+                  {globalStats?.highestScore.toLocaleString() ?? '—'}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Best performance

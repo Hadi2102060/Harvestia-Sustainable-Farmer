@@ -13,9 +13,9 @@ import { supabase } from "@/integrations/supabase/client"
 import { useToast } from "@/hooks/use-toast"
 
 export default function Profile() {
-  const { user, profile, fetchUserProfile, isGuest } = useAuth()
-  const { courseProgress, gameScores, loading: progressLoading } = useUserProgress()
-  const { all: allAchievements, earnedIds, certCount, loading: achLoading, refresh } = useAchievements()
+  const { user, profile, fetchUserProfile, isGuest, loading: authLoading } = useAuth()
+  const { courseProgress, gameScores, loading: progressLoading, error: progressError } = useUserProgress()
+  const { all: allAchievements, earnedIds, certCount, loading: achLoading, error: achError } = useAchievements()
   
   console.log('Profile: Component data:', { 
     user: user?.id, 
@@ -50,11 +50,14 @@ export default function Profile() {
   const coursesCompleted = courseProgress.filter(c => c.completed).length
   const coursesInProgress = courseProgress.filter(c => !c.completed && (c.progress ?? 0) > 0).length
   const gamesPlayed = gameScores.reduce((acc, g) => acc + (g.times_played ?? 0), 0)
-  const totalScore = gameScores.reduce((acc, g) => acc + (g.high_score ?? 0), 0)
-  const level = profile?.level ?? 1
+  const totalScore = gameScores.reduce((acc, g) => acc + (g.total_score ?? g.score ?? 0), 0)
+  const level = Math.max(1, profile?.level ?? 1)
   const experiencePoints = profile?.experience_points ?? 0
-  const nextLevelXP = Math.max(100, level * 200)
-  const levelProgress = Math.min(100, (experiencePoints / nextLevelXP) * 100)
+  const levelStartXP = Math.max(0, (level - 1) * 200)
+  const nextLevelXP = level * 200
+  const experienceInLevel = Math.max(0, experiencePoints - levelStartXP)
+  const experienceForNextLevel = nextLevelXP - levelStartXP
+  const levelProgress = Math.min(100, (experienceInLevel / experienceForNextLevel) * 100)
   const earnedCount = earnedIds.size
 
   const onSaveProfile = async () => {
@@ -361,10 +364,12 @@ const recentActivity = React.useMemo(() => {
               )}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Level {level}</span>
-                  <span>{experiencePoints} / {nextLevelXP} XP</span>
+                  <span className="text-muted-foreground">Level {authLoading ? '…' : profile ? level : '—'}</span>
+                  <span>
+                    {authLoading ? '…' : profile ? `${experienceInLevel} / ${experienceForNextLevel} XP` : '—'}
+                  </span>
                 </div>
-                <Progress value={levelProgress} className="w-full" />
+                <Progress value={authLoading || !profile ? 0 : levelProgress} className="w-full" />
               </div>
               {editMode ? (
                 <div className="flex gap-2">
@@ -421,6 +426,11 @@ const recentActivity = React.useMemo(() => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
+                {progressError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Gaming progress is unavailable right now.
+                  </p>
+                )}
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Courses Completed</span>
                   <span className="font-semibold">{coursesCompleted}</span>
@@ -449,17 +459,21 @@ const recentActivity = React.useMemo(() => {
               <CardContent className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Games Played</span>
-                  <span className="font-semibold">{gamesPlayed}</span>
+                  <span className="font-semibold">
+                    {progressLoading ? '…' : progressError ? '—' : gamesPlayed}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Total Score</span>
-                  <span className="font-semibold font-mono">{totalScore.toLocaleString()}</span>
+                  <span className="font-semibold font-mono">
+                    {progressLoading ? '…' : progressError ? '—' : totalScore.toLocaleString()}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Current Level</span>
                   <span className="font-semibold flex items-center">
                     <Star className="h-4 w-4 mr-1 text-primary fill-current" />
-                    {level}
+                    {authLoading ? '…' : profile ? level : '—'}
                   </span>
                 </div>
               </CardContent>
@@ -474,26 +488,40 @@ const recentActivity = React.useMemo(() => {
                   <Trophy className="h-5 w-5 mr-2" />
                   Achievements
                 </CardTitle>
-                <Badge variant="secondary" className="ml-2">{earnedCount}/{allAchievements.length}</Badge>
+                <Badge variant="secondary" className="ml-2">
+                  {achLoading || progressLoading ? '…' : achError || progressError ? '—' : earnedCount}/{allAchievements.length}
+                </Badge>
               </div>
               <CardDescription>
-                Unlock badges by completing courses and games
+                Complete courses, stories, quizzes, games, and explore NASA data to unlock badges.
               </CardDescription>
             </CardHeader>
             <CardContent>
+              {(achError || progressError) && (
+                <p role="alert" className="mb-3 text-sm text-destructive">
+                  Achievement progress could not be fully loaded.
+                </p>
+              )}
               <div className="grid md:grid-cols-2 gap-3">
                 {allAchievements.map((achievement) => {
                   const earned = earnedIds.has(achievement.id)
                   const DEFAULT_ICON = '🏅'
                   const fallbackIcons: Record<string, string> = {
-                    first_steps: '🌱',
-                    quiz_master: '🧠',
-                    sustainable_learner: '🌿',
-                    data_analyst: '🛰️',
-                    game_champion: '🏆',
-                    expert_farmer: '🧑‍🌾',
+                    sprout: '🌱',
+                    graduationcap: '🎓',
+                    trophy: '🏆',
+                    award: '🏆',
+                    satellite: '🛰️',
+                    leaf: '🌿',
+                    welcome_farmer: '🌱',
+                    course_graduate: '🎓',
+                    game_master: '🎮',
+                    quiz_champion: '🏆',
+                    data_explorer: '🛰️',
+                    eco_warrior: '🌿',
                   }
-                  const icon = (achievement.icon && achievement.icon.trim()) || fallbackIcons[achievement.id] || DEFAULT_ICON
+                  const configuredIcon = achievement.icon?.trim().toLowerCase()
+                  const icon = (configuredIcon && fallbackIcons[configuredIcon]) || fallbackIcons[achievement.id] || DEFAULT_ICON
                   return (
                   <div key={achievement.id} className={`flex items-center p-3 rounded-lg border ${
                     earned ? 'bg-primary/5 border-primary/20' : 'bg-muted/50 border-muted'

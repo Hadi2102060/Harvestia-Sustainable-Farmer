@@ -16,6 +16,7 @@ const CourseDetail = lazy(() => import('./pages/CourseDetail'));
 const LessonPage = lazy(() => import('./pages/LessonPage'));
 const AgriculturalSimulation = lazy(() => import('@/pages/AgriculturalSimulation').then(m => ({ default: m.AgriculturalSimulation })));
 const MiniGames = lazy(() => import('./pages/MiniGames'));
+const MiniGamesLeaderboard = lazy(() => import('./pages/MiniGamesLeaderboard'));
 const Facts = lazy(() => import('./pages/Facts'));
 const Quizzes = lazy(() => import('./pages/Quizzes'));
 const QuizExam = lazy(() => import('./pages/QuizExam'));
@@ -97,6 +98,7 @@ function AppContent() {
           <Route path="livestock-grazing" element={<LivestockGrazing />} />
           <Route path="field-mapping" element={<FieldMapping />} />
           <Route path="mini-games" element={<MiniGames />} />
+          <Route path="mini-games/leaderboard" element={<MiniGamesLeaderboard />} />
           <Route path="facts" element={<Facts />} />
           <Route path="quizzes" element={<Quizzes />} />
           <Route path="quizzes/:quizId" element={<QuizExam />} />

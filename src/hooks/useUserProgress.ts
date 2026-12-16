@@ -27,15 +27,15 @@ interface GameScore {
   game_id: string
   score: number
   high_score: number
+  total_score: number
   times_played: number
   last_played: string
 }
 
 export const useUserProgress = () => {
-  // Minimal RPC wrapper to avoid generated type coupling for custom SQL functions
   const callRpc = useCallback(
     (name: string, args: Record<string, unknown>) =>
-      (supabase as unknown as { rpc: (n: string, a: Record<string, unknown>) => Promise<unknown> }).rpc(name, args),
+      (supabase as unknown as { rpc: (rpcName: string, rpcArgs: Record<string, unknown>) => Promise<unknown> }).rpc(name, args),
     []
   )
 
@@ -43,16 +43,23 @@ export const useUserProgress = () => {
   const [storyProgress, setStoryProgress] = useState<StoryProgress[]>([])
   const [gameScores, setGameScores] = useState<GameScore[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   
   const { user, isGuest } = useAuth()
   const { toast } = useToast()
 
   const fetchUserProgress = useCallback(async () => {
     if (!user || isGuest) {
+      setCourseProgress([])
+      setStoryProgress([])
+      setGameScores([])
+      setError(null)
       setLoading(false)
       return
     }
 
+    setLoading(true)
+    setError(null)
     try {
       // Fetch course progress
       const { data: courseData, error: courseError } = await supabase
@@ -106,6 +113,10 @@ export const useUserProgress = () => {
       setGameScores(gameData || [])
     } catch (error) {
       console.error('Error fetching user progress:', error)
+      setCourseProgress([])
+      setStoryProgress([])
+      setGameScores([])
+      setError(error instanceof Error ? error.message : 'Failed to load your progress')
       toast({
         title: "Error",
         description: "Failed to load your progress",
@@ -209,51 +220,56 @@ export const useUserProgress = () => {
   }, [user, isGuest, fetchUserProgress, toast, callRpc])
 
   const updateGameScore = useCallback(async (gameId: string, score: number) => {
-    if (!user || isGuest) return
+    if (!user || isGuest) return false
+    if (!Number.isInteger(score) || score < 0) {
+      toast({
+        title: 'Unable to save game score',
+        description: 'The score must be a non-negative whole number.',
+        variant: 'destructive'
+      })
+      return false
+    }
 
     try {
-      // Check existing score
-      const { data: existingScore } = await supabase
-        .from('user_game_scores')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('game_id', gameId)
-        .single()
-
-      const newHighScore = existingScore ? Math.max(existingScore.high_score, score) : score
-      const timesPlayed = existingScore ? existingScore.times_played + 1 : 1
-
-      const { error } = await supabase
-        .from('user_game_scores')
-        .upsert({
-          user_id: user.id,
-          game_id: gameId,
-          score,
-          high_score: newHighScore,
-          times_played: timesPlayed,
-          last_played: new Date().toISOString()
-        })
-
-      if (error) throw error
+      const { error } = await supabase.rpc('record_game_score', {
+        p_game_id: gameId,
+        p_score: score
+      })
+      if (error) throw new Error(error.message)
 
       await fetchUserProgress()
-      
-      if (score === newHighScore && existingScore) {
+      const previousHighScore = gameScores.find((game) => game.game_id === gameId)?.high_score ?? 0
+      if (score > previousHighScore) {
         toast({
           title: "New High Score!",
           description: `Score: ${score} points`
         })
       }
+      return true
     } catch (error) {
       console.error('Error updating game score:', error)
+      const message = error instanceof Error ? error.message : 'Please try again.'
+      const requiresMigration = /PGRST202|schema cache|could not find the function/i.test(message)
+      const missingGameSeed = /user_game_scores_game_id_fkey/i.test(message)
+      toast({
+        title: 'Unable to save game progress',
+        description: requiresMigration
+          ? 'Apply the latest Supabase game-progress migration, then try again.'
+          : missingGameSeed
+            ? 'The game is missing from Supabase. Run 20261217030000_seed_weather_pattern_game.sql, then retry.'
+          : message,
+        variant: 'destructive'
+      })
+      return false
     }
-  }, [user, isGuest, fetchUserProgress, toast])
+  }, [user, isGuest, fetchUserProgress, toast, gameScores])
 
   return {
     courseProgress,
     storyProgress,
     gameScores,
     loading,
+    error,
     updateCourseProgress,
     updateStoryProgress,
     updateGameScore,

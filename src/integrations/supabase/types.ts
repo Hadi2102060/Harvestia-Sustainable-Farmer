@@ -384,6 +384,7 @@ export type Database = {
           id: string
           last_played: string
           score: number
+          total_score: number
           times_played: number | null
           user_id: string
         }
@@ -393,6 +394,7 @@ export type Database = {
           id?: string
           last_played?: string
           score?: number
+          total_score?: number
           times_played?: number | null
           user_id: string
         }
@@ -402,6 +404,7 @@ export type Database = {
           id?: string
           last_played?: string
           score?: number
+          total_score?: number
           times_played?: number | null
           user_id?: string
         }
@@ -414,6 +417,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_game_ratings: {
+        Row: {
+          created_at: string
+          game_key: string
+          rating: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          game_key: string
+          rating: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game_key?: string
+          rating?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_nasa_data_views: {
+        Row: {
+          first_viewed_at: string
+          user_id: string
+        }
+        Insert: {
+          first_viewed_at?: string
+          user_id: string
+        }
+        Update: {
+          first_viewed_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       user_quiz_results: {
         Row: {
@@ -528,6 +570,43 @@ export type Database = {
           total_users: number
           visitors: number
         }[]
+      }
+      record_game_score: {
+        Args: { p_game_id: string; p_score: number }
+        Returns: undefined
+      }
+      get_public_game_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          highest_score: number
+          total_players: number
+          total_plays: number
+        }[]
+      }
+      record_game_rating: {
+        Args: { p_game_key: string; p_rating: number }
+        Returns: undefined
+      }
+      get_public_game_rating_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          game_key: string
+          rating_count: number
+          rating_sum: number
+        }[]
+      }
+      get_public_game_leaderboard: {
+        Args: { p_limit?: number }
+        Returns: {
+          games_played: number
+          player_label: string
+          rank_number: number
+          total_score: number
+        }[]
+      }
+      record_nasa_data_view: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       get_quiz_questions_secure: {
         Args: { quiz_id_param: string }

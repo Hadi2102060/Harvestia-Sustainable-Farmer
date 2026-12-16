@@ -5,6 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useNASAData } from "@/hooks/useNASAData"
 import { useGeolocationCoordinates } from "@/hooks/useGeolocationCoordinates"
+import { useAuth } from "@/hooks/useAuth"
+import { supabase } from "@/integrations/supabase/client"
 import {
   LineChart,
   Line,
@@ -82,10 +84,21 @@ type ConfigKey = keyof typeof dataTypeConfig
 export default function NASADataVisualization({ dataType, location = "global", title, description }: Props) {
   const [nasaData, setNasaData] = React.useState<NasaBase | null>(null)
   const { fetchNASAData, loading, error } = useNASAData()
+  const { user, isGuest } = useAuth()
+  const userId = user?.id
   const needsCoordinates = dataType === "MODIS" || dataType === "SMAP" || dataType === "GPM_IMERG"
   const { coords, loading: locating } = useGeolocationCoordinates(needsCoordinates)
   const config = dataTypeConfig[dataType as ConfigKey]
   const IconComponent = config.icon
+
+  React.useEffect(() => {
+    if (!userId || isGuest) return
+    void supabase.rpc('record_nasa_data_view', {}).then(({ error: recordError }) => {
+      if (recordError) console.warn('Could not record NASA data activity:', recordError)
+    }).catch((recordError: unknown) => {
+      console.warn('Could not record NASA data activity:', recordError)
+    })
+  }, [userId, isGuest])
 
   React.useEffect(() => {
     let mounted = true

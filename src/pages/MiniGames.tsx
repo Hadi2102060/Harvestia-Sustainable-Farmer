@@ -1,23 +1,22 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { GameCard } from "@/components/GameCard"
-import { GameLauncher } from "@/components/GameLauncher"
 import { GameManager } from "@/components/GameManager"
+import { PestDetectiveGame } from "@/components/PestDetectiveGame"
+import { WeatherPatternQuiz } from "@/components/WeatherPatternQuiz"
 import { StatsCard } from "@/components/StatsCard"
-import { AudioButton } from "@/components/ui/audio-button"
+import { supabase } from "@/integrations/supabase/client"
+import { useAuth } from "@/hooks/useAuth"
+import { useUserProgress } from "@/hooks/useUserProgress"
 import { 
   Gamepad2, 
-  Play, 
   Trophy, 
-  Clock, 
   Users,
-  Star,
   Target,
   Zap,
   Brain,
-  TrendingUp,
-  Award
+  Star,
+  ArrowRight
 } from "lucide-react"
 
 const miniGames = [
@@ -28,12 +27,10 @@ const miniGames = [
     category: "Unity Game",
     difficulty: "Easy",
     duration: "15 min",
-    highScore: 3200,
-    players: 850,
-    rating: 4.8,
     icon: Target,
     color: "bg-green-600",
     isUnityGame: true,
+    isAvailable: true,
     gameId: "farming-sim",
     gameUrl: "https://www.crazygames.com/embed/farmland"
   },
@@ -44,12 +41,10 @@ const miniGames = [
     category: "Strategy",
     difficulty: "Easy",
     duration: "5 min",
-    highScore: 2450,
-    players: 1250,
-    rating: 4.6,
     icon: Target,
     color: "bg-green-500",
     isUnityGame: true,
+    isAvailable: true,
     gameId: "crop-rotation",
     gameUrl: "https://games.construct.net/426/latest"
   },
@@ -60,12 +55,10 @@ const miniGames = [
     category: "Unity Game", 
     difficulty: "Easy",
     duration: "10 min",
-    highScore: 2800,
-    players: 650,
-    rating: 4.7,
     icon: Target,
     color: "bg-emerald-500",
     isUnityGame: true,
+    isAvailable: true,
     gameId: "plant-game",
     gameUrl: "https://www.addictinggames.com/embed/html5-games/24609"
   },
@@ -76,13 +69,11 @@ const miniGames = [
     category: "Quiz",
     difficulty: "Medium",
     duration: "3 min",
-    highScore: 1890,
-    players: 980,
-    rating: 4.4,
     icon: Brain,
     color: "bg-blue-500",
     isUnityGame: false,
-    gameId: undefined,
+    gameId: "weather-pattern-quiz",
+    isAvailable: true,
     gameUrl: undefined
   },
   {
@@ -92,13 +83,10 @@ const miniGames = [
     category: "Simulation",
     difficulty: "Hard",
     duration: "10 min",
-    highScore: 3200,
-    players: 750,
-    rating: 4.8,
     icon: Zap,
     color: "bg-purple-500",
     isUnityGame: false,
-    gameId: undefined,
+    gameId: "irrigation-optimization",
     gameUrl: undefined
   },
   {
@@ -108,13 +96,11 @@ const miniGames = [
     category: "Educational",
     difficulty: "Medium",
     duration: "7 min",
-    highScore: 1650,
-    players: 1100,
-    rating: 4.5,
     icon: Target,
     color: "bg-orange-500",
     isUnityGame: false,
-    gameId: undefined,
+    gameId: "pest-detective",
+    isAvailable: true,
     gameUrl: undefined
   },
   {
@@ -124,13 +110,10 @@ const miniGames = [
     category: "Building",
     difficulty: "Easy",
     duration: "15 min",
-    highScore: 4100,
-    players: 1500,
-    rating: 4.9,
     icon: Brain,
     color: "bg-emerald-500",
     isUnityGame: false,
-    gameId: undefined,
+    gameId: "sustainable-farm-builder",
     gameUrl: undefined
   },
   {
@@ -140,13 +123,10 @@ const miniGames = [
     category: "Data Analysis",
     difficulty: "Hard",
     duration: "12 min",
-    highScore: 2890,
-    players: 450,
-    rating: 4.7,
     icon: Zap,
     color: "bg-indigo-500",
     isUnityGame: false,
-    gameId: undefined,
+    gameId: "nasa-data-challenge",
     gameUrl: undefined
   },
   {
@@ -156,12 +136,10 @@ const miniGames = [
     category: "Unity Game",
     difficulty: "Easy",
     duration: "10 min",
-    highScore: 1000,
-    players: 100,
-    rating: 4.5,
     icon: Target,
     color: "bg-blue-600",
     isUnityGame: true,
+    isAvailable: true,
     gameId: "custom-game",
     gameUrl: "https://imtiazahmeddipto.itch.io/smartfarming"
   },
@@ -172,12 +150,10 @@ const miniGames = [
     category: "Unity Game",
     difficulty: "Hard",
     duration: "15 min",
-    highScore: 0,
-    players: 0,
-    rating: 5.0,
     icon: Zap,
     color: "bg-purple-600",
     isUnityGame: true,
+    isAvailable: true,
     gameId: "solar-storm-survival",
     gameUrl: "/games/WebGL Build Solar Storm Sirvival/index.html"
   },
@@ -188,27 +164,200 @@ const miniGames = [
     category: "Unity Game",
     difficulty: "Medium",
     duration: "20 min",
-    highScore: 0,
-    players: 0,
-    rating: 5.0,
     icon: Target,
     color: "bg-green-700",
     isUnityGame: true,
+    isAvailable: true,
     gameId: "smart-farming-sim-custom",
     gameUrl: "/games/WenGL Build Smart Farming Sim/index.html"
   }
 
 ]
 
-// Quizzes moved to dedicated Quizzes page
+const PEST_DETECTIVE_GAME_ID = '00000000-0000-4000-8000-000000000001'
+const PEST_DETECTIVE_BEST_SCORE_KEY = 'harvestia.pest-detective.best-score'
+const WEATHER_PATTERN_GAME_ID = '00000000-0000-4000-8000-000000000002'
+const WEATHER_PATTERN_BEST_SCORE_KEY = 'harvestia.weather-pattern-quiz.best-score'
+
+interface PublicGameStats {
+  totalPlayers: number
+  totalPlays: number
+  highestScore: number
+  averageRating: number | null
+  ratingCount: number
+}
+
+function getPestDetectiveBestScore(userId?: string) {
+  try {
+    const key = `${PEST_DETECTIVE_BEST_SCORE_KEY}.${userId || 'guest'}`
+    const storedScore = Number(window.localStorage.getItem(key))
+    return Number.isFinite(storedScore) ? Math.max(0, storedScore) : 0
+  } catch (error) {
+    console.warn('Could not load Pest Detective best score', error)
+    return 0
+  }
+}
+
+function getWeatherPatternBestScore(userId?: string) {
+  try {
+    const key = `${WEATHER_PATTERN_BEST_SCORE_KEY}.${userId || 'guest'}`
+    const storedScore = Number(window.localStorage.getItem(key))
+    return Number.isFinite(storedScore) ? Math.max(0, storedScore) : 0
+  } catch (error) {
+    console.warn('Could not load Weather Pattern Quiz best score', error)
+    return 0
+  }
+}
 
 export default function MiniGames() {
-  const totalGames = miniGames.length;
-  const totalPlayers = miniGames.reduce((sum, game) => sum + game.players, 0);
-  const avgRating = (miniGames.reduce((sum, game) => sum + game.rating, 0) / totalGames).toFixed(1);
-  const highestScore = Math.max(...miniGames.map(game => game.highScore));
+  const { user, isGuest, fetchUserProfile } = useAuth()
+  const { gameScores, updateGameScore, loading: progressLoading, error: progressError } = useUserProgress()
+  const [pestGameOpen, setPestGameOpen] = useState(false)
+  const [weatherQuizOpen, setWeatherQuizOpen] = useState(false)
+  const [localPestBestScore, setLocalPestBestScore] = useState(0)
+  const [localWeatherBestScore, setLocalWeatherBestScore] = useState(0)
+  const [publicStats, setPublicStats] = useState<PublicGameStats | null>(null)
+  const [gameRatings, setGameRatings] = useState<Record<string, { average: number; count: number }>>({})
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState<string | null>(null)
+  const [statsRefreshVersion, setStatsRefreshVersion] = useState(0)
+  const currentUserId = user && !isGuest ? user.id : undefined
+  const pestDatabaseScore = progressLoading || progressError
+    ? 0
+    : gameScores.find((game) => game.game_id === PEST_DETECTIVE_GAME_ID)?.high_score ?? 0
+  const pestBestScore = Math.max(localPestBestScore, pestDatabaseScore)
+  const weatherDatabaseScore = progressLoading || progressError
+    ? 0
+    : gameScores.find((game) => game.game_id === WEATHER_PATTERN_GAME_ID)?.high_score ?? 0
+  const weatherBestScore = Math.max(localWeatherBestScore, weatherDatabaseScore)
+  const games = miniGames.map((game) => ({
+    ...game,
+    ratingAverage: gameRatings[game.gameId]?.average,
+    ratingCount: gameRatings[game.gameId]?.count ?? 0,
+    highScore: game.gameId === 'pest-detective'
+      ? pestBestScore
+      : game.gameId === 'weather-pattern-quiz'
+        ? weatherBestScore
+        : undefined
+  }))
+  const totalGames = games.length
+
+  useEffect(() => {
+    setLocalPestBestScore(getPestDetectiveBestScore(currentUserId))
+    setLocalWeatherBestScore(getWeatherPatternBestScore(currentUserId))
+  }, [currentUserId])
+
+  useEffect(() => {
+    let active = true
+    const fetchGameData = async () => {
+      try {
+        const [statsResult, ratingsResult] = await Promise.all([
+          supabase.rpc('get_public_game_stats', {}),
+          supabase.rpc('get_public_game_rating_summary', {})
+        ])
+        if (statsResult.error) throw new Error(statsResult.error.message)
+        if (ratingsResult.error) throw new Error(ratingsResult.error.message)
+
+        const statsRow = statsResult.data[0]
+        if (!statsRow) {
+          throw new Error('The game statistics response was invalid.')
+        }
+        const ratingSummary = ratingsResult.data.map((entry) => ({
+          gameKey: entry.game_key,
+          ratingSum: Number(entry.rating_sum),
+          ratingCount: Number(entry.rating_count),
+        }))
+        if (ratingSummary.some((entry) =>
+          !entry.gameKey ||
+          !Number.isSafeInteger(entry.ratingSum) ||
+          !Number.isSafeInteger(entry.ratingCount) ||
+          entry.ratingCount < 1 ||
+          entry.ratingSum < entry.ratingCount ||
+          entry.ratingSum > entry.ratingCount * 5
+        )) {
+          throw new Error('The game rating response contained invalid values.')
+        }
+        const ratingCount = ratingSummary.reduce((sum, entry) => sum + entry.ratingCount, 0)
+        const ratingSum = ratingSummary.reduce((sum, entry) => sum + entry.ratingSum, 0)
+        const nextRatings = Object.fromEntries(ratingSummary.map((entry) => [
+          entry.gameKey,
+          { average: entry.ratingSum / entry.ratingCount, count: entry.ratingCount },
+        ]))
+        const nextStats = {
+          totalPlayers: Number(statsRow.total_players),
+          totalPlays: Number(statsRow.total_plays),
+          highestScore: Number(statsRow.highest_score),
+          averageRating: ratingCount > 0 ? ratingSum / ratingCount : null,
+          ratingCount,
+        }
+        if (
+          !Number.isFinite(nextStats.totalPlayers) ||
+          !Number.isFinite(nextStats.totalPlays) ||
+          !Number.isFinite(nextStats.highestScore) ||
+          (nextStats.averageRating !== null &&
+            (!Number.isFinite(nextStats.averageRating) || nextStats.averageRating < 1 || nextStats.averageRating > 5))
+        ) {
+          throw new Error('The game statistics response contained invalid values.')
+        }
+        if (active) {
+          setPublicStats(nextStats)
+          setGameRatings(nextRatings)
+          setStatsError(null)
+        }
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error ? error.message : 'Could not load game statistics.'
+          setStatsError(/PGRST202|schema cache|could not find the function/i.test(message)
+            ? 'Apply the latest Supabase game-progress and game-ratings migrations to enable live statistics and ratings.'
+            : message)
+        }
+      } finally {
+        if (active) setStatsLoading(false)
+      }
+    }
+
+    void fetchGameData()
+    const intervalId = window.setInterval(() => void fetchGameData(), 30_000)
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+    }
+  }, [statsRefreshVersion])
+
+  const handleGameRating = async (gameKey: string, rating: number) => {
+    if (!currentUserId) {
+      return { success: false, message: 'Sign in to rate games.' }
+    }
+
+    try {
+      const { error } = await supabase.rpc('record_game_rating', {
+        p_game_key: gameKey,
+        p_rating: rating,
+      })
+      if (error) throw new Error(error.message)
+
+      setStatsRefreshVersion((version) => version + 1)
+      return { success: true, message: 'Thanks — your rating has been saved.' }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not save your rating.'
+      return {
+        success: false,
+        message: /PGRST202|schema cache|could not find the function/i.test(message)
+          ? 'Apply the game-ratings migration in Supabase before rating games.'
+          : message,
+      }
+    }
+  }
 
   const handleGameClick = (game: typeof miniGames[0]) => {
+    if (game.gameId === 'pest-detective') {
+      setPestGameOpen(true)
+      return
+    }
+    if (game.gameId === 'weather-pattern-quiz') {
+      setWeatherQuizOpen(true)
+      return
+    }
     if (!game.isUnityGame) {
       // For non-Unity games, show coming soon message
       const message = game.category === 'Quiz' 
@@ -253,8 +402,7 @@ export default function MiniGames() {
         </div>
       </div>
 
-      {/* Enhanced Stats */}
-      <div className="grid md:grid-cols-4 gap-4 mb-8">
+      <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatsCard
           title="Total Games"
           value={totalGames}
@@ -263,30 +411,109 @@ export default function MiniGames() {
         />
         <StatsCard
           title="Total Players"
-          value={totalPlayers.toLocaleString()}
+          value={statsLoading ? '…' : publicStats?.totalPlayers.toLocaleString() ?? '—'}
           icon={Users}
           animate={true}
         />
         <StatsCard
           title="Avg Rating"
-          value={avgRating}
+          value={statsLoading
+            ? '…'
+            : publicStats?.averageRating === null || publicStats?.averageRating === undefined
+              ? '—'
+              : `${publicStats.averageRating.toFixed(1)} / 5`}
           icon={Star}
           animate={true}
         />
         <StatsCard
           title="Highest Score"
-          value={highestScore.toLocaleString()}
+          value={statsLoading ? '…' : publicStats?.highestScore.toLocaleString() ?? '—'}
           icon={Trophy}
           animate={true}
         />
+        <Link
+          to="/mini-games/leaderboard"
+          aria-label="Open game leaderboard"
+          className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Card className="h-full transition-all hover:shadow-lg hover:shadow-primary/10">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center justify-between text-sm font-medium">
+                <span>Leaderboard</span>
+                <Trophy className="h-5 w-5 text-primary" />
+              </CardTitle>
+              <CardDescription>View player rankings</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
+                Open leaderboard <ArrowRight className="h-4 w-4" />
+              </span>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
+      <p className="mb-5 text-sm text-muted-foreground">
+        {publicStats?.ratingCount
+          ? `Average rating from ${publicStats.ratingCount} player ratings. `
+          : 'No player ratings yet; sign in and rate a game to calculate the average. '}
+        Global player and score totals include recorded game completions.
+      </p>
+
+      {statsError && (
+        <p role="alert" className="mb-5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          Could not load live game statistics: {statsError}. The page will retry automatically.
+        </p>
+      )}
 
       <div className="mb-8">
         <GameManager
-          games={miniGames}
+          games={games}
           onGameClick={handleGameClick}
+          globalStats={publicStats}
+          canRateGames={Boolean(currentUserId)}
+          onRateGame={handleGameRating}
         />
       </div>
+      <PestDetectiveGame
+        open={pestGameOpen}
+        onOpenChange={setPestGameOpen}
+        bestScore={pestBestScore}
+        onComplete={(score) => {
+          const nextBest = Math.max(pestBestScore, score)
+          setLocalPestBestScore(nextBest)
+          try {
+            const key = `${PEST_DETECTIVE_BEST_SCORE_KEY}.${currentUserId || 'guest'}`
+            window.localStorage.setItem(key, String(nextBest))
+          } catch (error) {
+            console.warn('Could not save Pest Detective best score', error)
+          }
+          if (currentUserId) {
+            void updateGameScore(PEST_DETECTIVE_GAME_ID, score).then(async (saved) => {
+              if (saved) await fetchUserProfile(currentUserId)
+            })
+          }
+        }}
+      />
+      <WeatherPatternQuiz
+        open={weatherQuizOpen}
+        onOpenChange={setWeatherQuizOpen}
+        bestScore={weatherBestScore}
+        onComplete={(score) => {
+          const nextBest = Math.max(weatherBestScore, score)
+          setLocalWeatherBestScore(nextBest)
+          try {
+            const key = `${WEATHER_PATTERN_BEST_SCORE_KEY}.${currentUserId || 'guest'}`
+            window.localStorage.setItem(key, String(nextBest))
+          } catch (error) {
+            console.warn('Could not save Weather Pattern Quiz best score', error)
+          }
+          if (currentUserId) {
+            void updateGameScore(WEATHER_PATTERN_GAME_ID, score).then(async (saved) => {
+              if (saved) await fetchUserProfile(currentUserId)
+            })
+          }
+        }}
+      />
     </div>
   )
 }
