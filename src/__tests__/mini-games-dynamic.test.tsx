@@ -29,6 +29,16 @@ vi.mock('@/hooks/useUserProgress', () => ({
   }),
 }))
 
+vi.mock('@/components/SustainableFarmBuilderScene', () => ({
+  SustainableFarmBuilderScene: ({ onPlotClick }: { onPlotClick: (plotIndex: number) => void }) => (
+    <div>
+      {Array.from({ length: 16 }, (_, index) => (
+        <button key={index} type="button" onClick={() => onPlotClick(index)}>Plot {index}</button>
+      ))}
+    </div>
+  ),
+}))
+
 function renderMiniGames() {
   return render(
     <MemoryRouter initialEntries={['/mini-games']}>
@@ -153,6 +163,26 @@ describe('dynamic mini-game catalog', () => {
 
     await waitFor(() => {
       expect(updateGameScoreMock).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000002', 600)
+      expect(fetchUserProfileMock).toHaveBeenCalledWith('user-123')
+    })
+  }, 15000)
+
+  it('launches Sustainable Farm Builder and records its completed score', async () => {
+    auth.user = { id: 'user-123' }
+    auth.isGuest = false
+    renderMiniGames()
+
+    fireEvent.click(screen.getByText('Sustainable Farm Builder'))
+    fireEvent.click(screen.getByRole('button', { name: 'Play Game' }))
+
+    expect(await screen.findByText('Build a balanced farm in 3D. Combine crops with stored rainwater and renewable energy for bonus points.')).toBeInTheDocument()
+    for (let plot = 0; plot < 5; plot += 1) {
+      fireEvent.click(screen.getByRole('button', { name: `Plot ${plot}` }))
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Finish farm' }))
+
+    await waitFor(() => {
+      expect(updateGameScoreMock).toHaveBeenCalledWith('00000000-0000-4000-8000-000000000003', 600)
       expect(fetchUserProfileMock).toHaveBeenCalledWith('user-123')
     })
   }, 15000)

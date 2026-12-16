@@ -15,12 +15,69 @@ interface PestDetectiveGameProps {
 }
 
 const patternStyles = {
-  rings: { label: 'Ringed leaf spots', marks: ['◎', '◎', '◉'] },
-  aphids: { label: 'Insect clusters', marks: ['• • •', '• •', '• • •'] },
-  whorl: { label: 'Whorl feeding damage', marks: ['◌', '⌁', '◌'] },
-  powder: { label: 'Powder-like patches', marks: ['· · ·', '·· ·', '· ··'] },
-  stippling: { label: 'Fine leaf stippling', marks: ['· · · ·', ' · · ·', '· · · ·'] },
-  hopperburn: { label: 'Yellowing at plant base', marks: ['∿', '∿', '∿'] },
+  rings: { label: 'Ringed leaf spots' },
+  aphids: { label: 'Insect clusters' },
+  whorl: { label: 'Whorl feeding damage' },
+  powder: { label: 'Powder-like patches' },
+  stippling: { label: 'Fine leaf stippling' },
+  hopperburn: { label: 'Yellowing at plant base' },
+}
+
+function CropIllustration({ cropEmoji, pattern, label }: { cropEmoji: string; pattern: keyof typeof patternStyles; label: string }) {
+  return (
+    <div
+      role="img"
+      aria-label={`${label} on crop`}
+      className="relative flex min-h-44 flex-col items-center justify-center overflow-hidden rounded-2xl border bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-100 p-3"
+    >
+      <div className="absolute right-4 top-3 h-7 w-7 rounded-full bg-amber-300/80" />
+      <svg viewBox="0 0 220 145" className="relative h-28 w-full max-w-52" aria-hidden="true">
+        <path d="M110 139 C108 112 112 87 109 40" fill="none" stroke="#477c37" strokeWidth="8" strokeLinecap="round" />
+        <path d="M110 76 C88 53 73 55 55 62 C63 83 86 91 110 83" fill="#76b94e" stroke="#477c37" strokeWidth="3" />
+        <path d="M110 99 C134 75 153 77 174 84 C163 106 140 114 110 106" fill="#8bc95a" stroke="#477c37" strokeWidth="3" />
+        <path d="M109 56 C93 38 90 23 95 11 C111 19 119 35 112 52" fill="#a2d96d" stroke="#477c37" strokeWidth="3" />
+        {pattern === 'rings' && (
+          <g fill="none" stroke="#8e5940" strokeWidth="4">
+            <circle cx="75" cy="69" r="13" /><circle cx="75" cy="69" r="6" />
+            <circle cx="149" cy="94" r="11" /><circle cx="149" cy="94" r="5" />
+          </g>
+        )}
+        {pattern === 'aphids' && (
+          <g fill="#283f28">
+            <circle cx="103" cy="66" r="4" /><circle cx="99" cy="75" r="4" /><circle cx="105" cy="84" r="4" />
+            <circle cx="114" cy="60" r="4" /><circle cx="117" cy="72" r="4" /><circle cx="113" cy="82" r="4" />
+          </g>
+        )}
+        {pattern === 'whorl' && (
+          <g fill="none" stroke="#7f5334" strokeWidth="5" strokeLinecap="round">
+            <path d="M104 49 l-12 -7 M111 45 l9 -12 M108 55 l16 2 M101 58 l-12 9" />
+          </g>
+        )}
+        {pattern === 'powder' && (
+          <g fill="#f7fff0" stroke="#a3bd8e" strokeWidth="1.5">
+            <circle cx="69" cy="68" r="5" /><circle cx="83" cy="77" r="6" /><circle cx="76" cy="86" r="4" />
+            <circle cx="147" cy="91" r="5" /><circle cx="158" cy="98" r="6" /><circle cx="143" cy="105" r="4" />
+          </g>
+        )}
+        {pattern === 'stippling' && (
+          <g fill="#e8e59b">
+            <circle cx="67" cy="65" r="2.5" /><circle cx="80" cy="71" r="2.5" /><circle cx="91" cy="78" r="2.5" />
+            <circle cx="139" cy="87" r="2.5" /><circle cx="151" cy="93" r="2.5" /><circle cx="162" cy="99" r="2.5" />
+            <circle cx="145" cy="104" r="2.5" /><circle cx="157" cy="83" r="2.5" />
+          </g>
+        )}
+        {pattern === 'hopperburn' && (
+          <g fill="none" stroke="#e0b83e" strokeWidth="7" strokeLinecap="round">
+            <path d="M74 127 Q110 112 146 128" /><path d="M83 135 Q111 125 137 136" />
+          </g>
+        )}
+      </svg>
+      <span className="absolute bottom-8 right-7 text-3xl drop-shadow-sm" aria-hidden="true">{cropEmoji}</span>
+      <div className="relative mt-1 rounded-full bg-background/90 px-3 py-1 text-center text-xs font-semibold shadow-sm">
+        {label}
+      </div>
+    </div>
+  )
 }
 
 export function PestDetectiveGame({ open, onOpenChange, bestScore, onComplete }: PestDetectiveGameProps) {
@@ -100,17 +157,7 @@ export function PestDetectiveGame({ open, onOpenChange, bestScore, onComplete }:
             <Progress value={((caseIndex + 1) / PEST_DETECTIVE_CASES.length) * 100} aria-label="Game progress" />
 
             <div className="grid gap-4 sm:grid-cols-[150px_1fr]">
-              <div
-                role="img"
-                aria-label={`${currentCase.crop} plant with ${pattern.label.toLowerCase()}`}
-                className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-2xl border bg-gradient-to-br from-emerald-500/10 to-amber-500/10 p-4"
-              >
-                <span className="text-5xl" aria-hidden="true">{currentCase.cropEmoji}</span>
-                <div className="rounded-full bg-background/80 px-3 py-1 text-center text-xs font-medium">{pattern.label}</div>
-                <div className="flex gap-1 font-mono text-lg leading-none text-amber-800" aria-hidden="true">
-                  {pattern.marks.map((mark, index) => <span key={`${mark}-${index}`}>{mark}</span>)}
-                </div>
-              </div>
+              <CropIllustration cropEmoji={currentCase.cropEmoji} pattern={currentCase.pattern} label={pattern.label} />
               <Card>
                 <CardHeader className="pb-3">
                   <CardDescription className="flex items-center gap-2"><Leaf className="h-4 w-4" />Crop under inspection</CardDescription>

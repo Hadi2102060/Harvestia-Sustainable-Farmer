@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { GameManager } from "@/components/GameManager"
@@ -18,6 +18,12 @@ import {
   Star,
   ArrowRight
 } from "lucide-react"
+
+const SustainableFarmBuilderGame = lazy(() =>
+  import("@/components/SustainableFarmBuilderGame").then((module) => ({
+    default: module.SustainableFarmBuilderGame,
+  })),
+)
 
 const miniGames = [
   {
@@ -106,13 +112,14 @@ const miniGames = [
   {
     id: 7,
     title: "Sustainable Farm Builder",
-    description: "Design and build an eco-friendly farm using sustainable practices.",
+    description: "Build a 3D eco-friendly farm with crop beds, rainwater storage, solar power, wind energy, and compost.",
     category: "Building",
     difficulty: "Easy",
     duration: "15 min",
     icon: Brain,
     color: "bg-emerald-500",
     isUnityGame: false,
+    isAvailable: true,
     gameId: "sustainable-farm-builder",
     gameUrl: undefined
   },
@@ -178,6 +185,8 @@ const PEST_DETECTIVE_GAME_ID = '00000000-0000-4000-8000-000000000001'
 const PEST_DETECTIVE_BEST_SCORE_KEY = 'harvestia.pest-detective.best-score'
 const WEATHER_PATTERN_GAME_ID = '00000000-0000-4000-8000-000000000002'
 const WEATHER_PATTERN_BEST_SCORE_KEY = 'harvestia.weather-pattern-quiz.best-score'
+const SUSTAINABLE_FARM_GAME_ID = '00000000-0000-4000-8000-000000000003'
+const SUSTAINABLE_FARM_BEST_SCORE_KEY = 'harvestia.sustainable-farm-builder.best-score'
 
 interface PublicGameStats {
   totalPlayers: number
@@ -209,13 +218,26 @@ function getWeatherPatternBestScore(userId?: string) {
   }
 }
 
+function getSustainableFarmBestScore(userId?: string) {
+  try {
+    const key = `${SUSTAINABLE_FARM_BEST_SCORE_KEY}.${userId || 'guest'}`
+    const storedScore = Number(window.localStorage.getItem(key))
+    return Number.isFinite(storedScore) ? Math.max(0, storedScore) : 0
+  } catch (error) {
+    console.warn('Could not load Sustainable Farm Builder best score', error)
+    return 0
+  }
+}
+
 export default function MiniGames() {
   const { user, isGuest, fetchUserProfile } = useAuth()
   const { gameScores, updateGameScore, loading: progressLoading, error: progressError } = useUserProgress()
   const [pestGameOpen, setPestGameOpen] = useState(false)
   const [weatherQuizOpen, setWeatherQuizOpen] = useState(false)
+  const [farmBuilderOpen, setFarmBuilderOpen] = useState(false)
   const [localPestBestScore, setLocalPestBestScore] = useState(0)
   const [localWeatherBestScore, setLocalWeatherBestScore] = useState(0)
+  const [localFarmBuilderBestScore, setLocalFarmBuilderBestScore] = useState(0)
   const [publicStats, setPublicStats] = useState<PublicGameStats | null>(null)
   const [gameRatings, setGameRatings] = useState<Record<string, { average: number; count: number }>>({})
   const [statsLoading, setStatsLoading] = useState(true)
@@ -230,6 +252,10 @@ export default function MiniGames() {
     ? 0
     : gameScores.find((game) => game.game_id === WEATHER_PATTERN_GAME_ID)?.high_score ?? 0
   const weatherBestScore = Math.max(localWeatherBestScore, weatherDatabaseScore)
+  const farmBuilderDatabaseScore = progressLoading || progressError
+    ? 0
+    : gameScores.find((game) => game.game_id === SUSTAINABLE_FARM_GAME_ID)?.high_score ?? 0
+  const farmBuilderBestScore = Math.max(localFarmBuilderBestScore, farmBuilderDatabaseScore)
   const games = miniGames.map((game) => ({
     ...game,
     ratingAverage: gameRatings[game.gameId]?.average,
@@ -238,6 +264,8 @@ export default function MiniGames() {
       ? pestBestScore
       : game.gameId === 'weather-pattern-quiz'
         ? weatherBestScore
+        : game.gameId === 'sustainable-farm-builder'
+          ? farmBuilderBestScore
         : undefined
   }))
   const totalGames = games.length
@@ -245,6 +273,7 @@ export default function MiniGames() {
   useEffect(() => {
     setLocalPestBestScore(getPestDetectiveBestScore(currentUserId))
     setLocalWeatherBestScore(getWeatherPatternBestScore(currentUserId))
+    setLocalFarmBuilderBestScore(getSustainableFarmBestScore(currentUserId))
   }, [currentUserId])
 
   useEffect(() => {
@@ -356,6 +385,10 @@ export default function MiniGames() {
     }
     if (game.gameId === 'weather-pattern-quiz') {
       setWeatherQuizOpen(true)
+      return
+    }
+    if (game.gameId === 'sustainable-farm-builder') {
+      setFarmBuilderOpen(true)
       return
     }
     if (!game.isUnityGame) {
@@ -514,6 +547,30 @@ export default function MiniGames() {
           }
         }}
       />
+      {farmBuilderOpen && (
+        <Suspense fallback={<p role="status" className="p-6 text-center text-sm text-muted-foreground">Loading 3D farm…</p>}>
+          <SustainableFarmBuilderGame
+            open={farmBuilderOpen}
+            onOpenChange={setFarmBuilderOpen}
+            bestScore={farmBuilderBestScore}
+            onComplete={(score) => {
+              const nextBest = Math.max(farmBuilderBestScore, score)
+              setLocalFarmBuilderBestScore(nextBest)
+              try {
+                const key = `${SUSTAINABLE_FARM_BEST_SCORE_KEY}.${currentUserId || 'guest'}`
+                window.localStorage.setItem(key, String(nextBest))
+              } catch (error) {
+                console.warn('Could not save Sustainable Farm Builder best score', error)
+              }
+              if (currentUserId) {
+                void updateGameScore(SUSTAINABLE_FARM_GAME_ID, score).then(async (saved) => {
+                  if (saved) await fetchUserProfile(currentUserId)
+                })
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Play, ExternalLink, Gamepad2, Clock, Info, Star } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
+import { GameCover } from "@/components/GameCover"
 
 export interface GameRatingResult {
   success: boolean
@@ -80,6 +81,7 @@ export function GameLauncher({ game, onGameClick, canRate = false, onRateGame }:
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
         <Card className="hover:shadow-lg transition-all duration-300 cursor-pointer group">
+          <GameCover gameId={game.gameId} title={game.title} />
           <CardHeader className="pb-3">
             <div className="flex items-start justify-between">
               <div className="flex items-center space-x-2">
