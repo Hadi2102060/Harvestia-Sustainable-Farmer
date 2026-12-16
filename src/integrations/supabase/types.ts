@@ -503,6 +503,32 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      is_admin_or_moderator: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      get_admin_portal_role: {
+        Args: Record<PropertyKey, never>
+        Returns: string | null
+      }
+      get_admin_analytics: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          admins: number
+          certificates: number
+          courses: number
+          farmers: number
+          forum_posts: number
+          moderators: number
+          page_views: number
+          quiz_attempts: number
+          quizzes: number
+          reminders: number
+          students: number
+          total_users: number
+          visitors: number
+        }[]
+      }
       get_quiz_questions_secure: {
         Args: { quiz_id_param: string }
         Returns: {

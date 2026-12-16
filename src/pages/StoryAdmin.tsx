@@ -125,7 +125,7 @@ export default function StoryAdmin() {
     setLoading(false)
   }, [selectedStoryId, toast])
 
-  // Check if user is admin
+  // Verify content-management access before loading editable story data.
   useEffect(() => {
     const checkAdmin = async () => {
       if (isGuest) {
@@ -139,15 +139,15 @@ export default function StoryAdmin() {
       }
 
       try {
-        const { data, error } = await supabase.rpc('is_admin')
+        const { data, error } = await supabase.rpc('is_admin_or_moderator')
         if (error) throw error
-        const userIsAdmin = data === true
-        setIsAdmin(userIsAdmin)
+        const canManageStories = data === true
+        setIsAdmin(canManageStories)
 
-        if (!userIsAdmin) {
+        if (!canManageStories) {
           toast({
             title: 'Access Denied',
-            description: 'Only administrators can access this page',
+            description: 'Only administrators and moderators can access this page',
             variant: 'destructive'
           })
           navigate('/story')

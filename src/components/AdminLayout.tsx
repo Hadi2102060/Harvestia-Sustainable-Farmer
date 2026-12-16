@@ -42,13 +42,15 @@ const ADMIN_ACCOUNT_NAV = [
   { title: 'Admin Profile', to: '/admin/profile', icon: User, end: false },
 ];
 
+const ADMIN_ONLY_PATHS = ['/admin/users', '/admin/profile', '/admin/health'];
+
 export const AdminLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { user, profile, loading, isGuest } = useAuth();
   const [headerProfile, setHeaderProfile] = useState(profile);
-  const [authorized, setAuthorized] = useState(false);
+  const [adminRole, setAdminRole] = useState<'admin' | 'moderator' | null>(null);
   const [checking, setChecking] = useState(true);
   const userId = user?.id;
 
@@ -80,14 +82,14 @@ export const AdminLayout: React.FC = () => {
     let active = true;
     if (loading) return () => { active = false };
     if (!user || isGuest) {
-      setAuthorized(false);
+      setAdminRole(null);
       setChecking(false);
       return () => { active = false };
     }
     setChecking(true);
-    void supabase.rpc('is_admin').then(({ data, error }) => {
+    void supabase.rpc('get_admin_portal_role').then(({ data, error }) => {
       if (active) {
-        setAuthorized(!error && data === true);
+        setAdminRole(!error && (data === 'admin' || data === 'moderator') ? data : null);
         setChecking(false);
       }
     });
@@ -95,12 +97,19 @@ export const AdminLayout: React.FC = () => {
   }, [user, loading, isGuest]);
 
   if (loading || checking) return <div className="min-h-screen grid place-items-center">Verifying admin access…</div>;
-  if (!authorized) return <Navigate to={user ? '/' : '/auth?redirect=/admin'} replace />;
+  if (!adminRole) return <Navigate to={user ? '/' : '/auth?redirect=/admin'} replace />;
+  const isAdmin = adminRole === 'admin';
+  const isAdminOnlyPath = ADMIN_ONLY_PATHS.some((path) =>
+    location.pathname === path || location.pathname.startsWith(`${path}/`),
+  );
+  if (!isAdmin && isAdminOnlyPath) return <Navigate to="/admin" replace />;
 
   const initials = headerProfile?.display_name
     ? headerProfile.display_name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
     : user?.email?.slice(0, 2).toUpperCase() || 'AD';
-  const activePage = [...ADMIN_NAV, ...ADMIN_ACCOUNT_NAV].find((item) =>
+  const visibleAdminNav = isAdmin ? ADMIN_NAV : ADMIN_NAV.filter((item) => item.to !== '/admin/health');
+  const visibleAccountNav = isAdmin ? ADMIN_ACCOUNT_NAV : [];
+  const activePage = [...visibleAdminNav, ...visibleAccountNav].find((item) =>
     item.end ? location.pathname === item.to : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
   );
   const pageTitle = activePage?.title ?? 'Admin Portal';
@@ -131,7 +140,7 @@ export const AdminLayout: React.FC = () => {
         <div className="px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           Management
         </div>
-        {ADMIN_NAV.map((item) => (
+        {visibleAdminNav.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
@@ -153,24 +162,28 @@ export const AdminLayout: React.FC = () => {
       </nav>
 
       <div className="shrink-0 border-t border-slate-800 p-3">
-        <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Account</div>
-        <nav aria-label="Admin account" className="mb-3 space-y-1">
-          {ADMIN_ACCOUNT_NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) => cn(
-                'group flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium transition duration-200 ease-out hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
-                isActive ? 'border-emerald-400/20 bg-emerald-500/15 text-emerald-300 shadow-sm' : 'text-slate-300 hover:bg-slate-900 hover:text-white',
-              )}
-            >
-              <item.icon className="h-4 w-4 shrink-0" />
-              <span>{item.title}</span>
-            </NavLink>
-          ))}
-        </nav>
+        {isAdmin && (
+          <>
+            <div className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Account</div>
+            <nav aria-label="Admin account" className="mb-3 space-y-1">
+              {visibleAccountNav.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) => cn(
+                    'group flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-sm font-medium transition duration-200 ease-out hover:translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                    isActive ? 'border-emerald-400/20 bg-emerald-500/15 text-emerald-300 shadow-sm' : 'text-slate-300 hover:bg-slate-900 hover:text-white',
+                  )}
+                >
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  <span>{item.title}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </>
+        )}
         <Button
           variant="outline"
           size="sm"
@@ -218,11 +231,18 @@ export const AdminLayout: React.FC = () => {
             <Button variant="outline" size="sm" className="rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm" onClick={() => navigate('/')}>
               <ArrowLeft className="h-4 w-4 mr-1.5" /> Live Site
             </Button>
-            <button
-              type="button"
-              onClick={() => navigate('/admin/profile')}
-              className="flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-muted hover:shadow"
-              title="View Profile"
+            <div
+              className={cn(
+                'flex items-center gap-2 rounded-full border bg-card px-2.5 py-1 shadow-sm',
+                isAdmin && 'cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:bg-muted hover:shadow',
+              )}
+              onClick={isAdmin ? () => navigate('/admin/profile') : undefined}
+              onKeyDown={isAdmin ? (event) => {
+                if (event.key === 'Enter' || event.key === ' ') navigate('/admin/profile');
+              } : undefined}
+              role={isAdmin ? 'button' : undefined}
+              tabIndex={isAdmin ? 0 : undefined}
+              title={isAdmin ? 'View Profile' : undefined}
             >
               <Avatar className="h-7 w-7">
                 <AvatarImage src={headerProfile?.avatar_url || undefined} />
@@ -233,12 +253,14 @@ export const AdminLayout: React.FC = () => {
               <span className="hidden sm:inline text-xs font-medium max-w-[140px] truncate">
                 {headerProfile?.display_name || user?.email?.split('@')[0] || 'Admin'}
               </span>
-            </button>
+            </div>
           </div>
         </header>
 
         <main className="min-h-0 flex-1 w-full overflow-x-hidden p-4 sm:p-6 lg:p-8">
-          <div key={location.pathname} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"><Outlet /></div>
+          <div key={location.pathname} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+            <Outlet context={{ isAdmin }} />
+          </div>
         </main>
         <footer className="flex items-center justify-between gap-3 border-t bg-background/70 px-4 py-2 text-[10px] text-muted-foreground sm:px-6">
           <span>Harvestia Admin · {new Date().getFullYear()}</span>
