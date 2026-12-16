@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
-import { useAuth } from '@/hooks/useAuth'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -19,7 +18,6 @@ type QuizRow = {
 }
 
 export default function QuizAdmin() {
-  const { user, isGuest } = useAuth()
   const { toast } = useToast()
   const [quizzes, setQuizzes] = useState<QuizRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -28,14 +26,6 @@ export default function QuizAdmin() {
   const [selectedQuiz, setSelectedQuiz] = useState<string>('')
   const [qForm, setQForm] = useState({ question: '', options: '', correct_answer: '', explanation: '' })
   const [refreshKey, setRefreshKey] = useState(0)
-
-  const isAdmin = useMemo(() => {
-    if (!user || isGuest) return false
-    const allowRaw = (import.meta as unknown as { env: Record<string, string | undefined> }).env?.VITE_ADMIN_EMAILS
-    const allowList = (allowRaw || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-    const email = user.email?.toLowerCase() || ''
-    return allowList.length ? allowList.includes(email) : false
-  }, [user, isGuest])
 
   const testConnection = async () => {
     setIsTestingConnection(true)
@@ -220,22 +210,6 @@ export default function QuizAdmin() {
       toast({ title: 'Error', description: 'Failed to delete quiz', variant: 'destructive' })
     }
     setLoading(false)
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="w-full py-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Quiz Admin</CardTitle>
-            <CardDescription>You are not authorized to access this page.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">Ask an administrator to add your email to VITE_ADMIN_EMAILS in the environment.</p>
-          </CardContent>
-        </Card>
-      </div>
-    )
   }
 
   return (

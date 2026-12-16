@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useOutletContext } from 'react-router-dom'
 
 interface CheckResult {
   name: string
@@ -14,7 +15,8 @@ interface CheckResult {
 }
 
 export default function AdminHealth() {
-  const { user, isGuest } = useAuth()
+  const { user } = useAuth()
+  const { isAdmin } = useOutletContext<{ isAdmin: boolean }>()
   const [results, setResults] = useState<CheckResult[]>([])
   const [running, setRunning] = useState(false)
 
@@ -194,31 +196,6 @@ export default function AdminHealth() {
     // auto-run on mount
     runChecks()
   }, [runChecks])
-
-  // Admin guard (same env var style as QuizAdmin)
-  const isAdmin = useMemo(() => {
-    if (!user || isGuest) return false
-    const allowRaw = (import.meta as unknown as { env: Record<string, string | undefined> }).env?.VITE_ADMIN_EMAILS
-    const allowList = (allowRaw || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-    const email = user.email?.toLowerCase() || ''
-    return allowList.length ? allowList.includes(email) : false
-  }, [user, isGuest])
-
-  if (!isAdmin) {
-    return (
-      <div className="w-full py-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>System Health</CardTitle>
-            <CardDescription>You are not authorized to access this page.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">Ask an administrator to add your email to VITE_ADMIN_EMAILS in the environment.</p>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
 
   return (
     <div className="w-full space-y-6 py-2">

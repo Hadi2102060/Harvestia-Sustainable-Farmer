@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { BookOpen, Brain, BookMarked, Users, Activity, ArrowRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 
 interface AdminStats {
   courses: number;
@@ -15,6 +15,7 @@ interface AdminStats {
 }
 
 export default function AdminDashboard() {
+  const { isAdmin } = useOutletContext<{ isAdmin: boolean }>();
   const [stats, setStats] = useState<AdminStats>({
     courses: 0,
     quizzes: 0,
@@ -36,7 +37,7 @@ export default function AdminDashboard() {
           db.from('quizzes').select('id', { count: 'exact', head: true }),
           db.from('stories').select('id', { count: 'exact', head: true }),
           db.from('community_posts').select('id', { count: 'exact', head: true }),
-          db.from('profiles').select('id', { count: 'exact', head: true }),
+          isAdmin ? db.from('profiles').select('id', { count: 'exact', head: true }) : Promise.resolve({ count: 0 }),
         ]);
         if (active) {
           setStats({
@@ -56,7 +57,7 @@ export default function AdminDashboard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
 
   const cards = [
     {
@@ -99,32 +100,40 @@ export default function AdminDashboard() {
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Admin Dashboard Overview</h2>
           <p className="text-sm text-muted-foreground">
-            Manage all Harvestia content, users, community posts, and system health from one place.
+            {isAdmin
+              ? 'Manage all Harvestia content, users, community posts, and system health from one place.'
+              : 'Manage Harvestia content and community posts from one place.'}
           </p>
         </div>
-        <Link to="/admin/health">
-          <Button variant="outline">
-            <Activity className="h-4 w-4 mr-2" /> Check System Health
-          </Button>
-        </Link>
+        {isAdmin && (
+          <Link to="/admin/health">
+            <Button variant="outline">
+              <Activity className="h-4 w-4 mr-2" /> Check System Health
+            </Button>
+          </Link>
+        )}
       </div>
 
-      <Card className="border-emerald-500/30">
-        <CardHeader className="pb-2">
-          <CardDescription>Registered users</CardDescription>
-          <CardTitle className="text-3xl">{loading ? '—' : stats.profiles}</CardTitle>
-        </CardHeader>
-        <CardContent><Button variant="outline" onClick={() => navigate('/admin/users')}>Open user directory</Button></CardContent>
-      </Card>
-
-      {/* Top KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Card>
+      {isAdmin && (
+        <Card className="border-emerald-500/30">
           <CardHeader className="pb-2">
-            <CardDescription>Total Users</CardDescription>
+            <CardDescription>Registered users</CardDescription>
             <CardTitle className="text-3xl">{loading ? '—' : stats.profiles}</CardTitle>
           </CardHeader>
+          <CardContent><Button variant="outline" onClick={() => navigate('/admin/users')}>Open user directory</Button></CardContent>
         </Card>
+      )}
+
+      {/* Top KPI Row */}
+      <div className={`grid gap-4 sm:grid-cols-2 ${isAdmin ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
+        {isAdmin && (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Total Users</CardDescription>
+              <CardTitle className="text-3xl">{loading ? '—' : stats.profiles}</CardTitle>
+            </CardHeader>
+          </Card>
+        )}
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Courses</CardDescription>

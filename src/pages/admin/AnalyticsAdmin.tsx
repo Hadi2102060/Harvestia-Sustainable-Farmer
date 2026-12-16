@@ -43,48 +43,26 @@ export default function AnalyticsAdmin() {
     let active = true;
     (async () => {
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const db = supabase as any;
-        const [profilesRes, coursesRes, quizzesRes, attemptsRes, certsRes, postsRes, remRes, visitsRes, viewsRes] =
-          await Promise.all([
-            db.from('profiles').select('role, user_type, farm_type'),
-            db.from('courses').select('id', { count: 'exact', head: true }),
-            db.from('quizzes').select('id', { count: 'exact', head: true }),
-            db.from('quiz_attempts').select('id', { count: 'exact', head: true }),
-            db.from('certificates').select('id', { count: 'exact', head: true }),
-            db.from('community_posts').select('id', { count: 'exact', head: true }),
-            db.from('crop_reminders').select('id', { count: 'exact', head: true }),
-            db.from('site_visits').select('visitor_id', { count: 'exact', head: true }),
-            db.from('site_visits').select('id', { count: 'exact', head: true }),
-          ]);
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        if (profilesRes?.error) throw profilesRes.error;
-        const profiles: any[] = profilesRes?.data || [];
-        const farmers = profiles.filter(
-          (p) => (p.user_type || '').toLowerCase() === 'farmer' || (!p.user_type && !(p.farm_type || '').toLowerCase().includes('student'))
-        ).length;
-        const students = profiles.filter(
-          (p) => (p.user_type || '').toLowerCase() === 'student' || (p.farm_type || '').toLowerCase().includes('student')
-        ).length;
-        const admins = profiles.filter((p) => p.role === 'admin').length;
-        const moderators = profiles.filter((p) => p.role === 'moderator').length;
+        const { data, error } = await supabase.rpc('get_admin_analytics');
+        if (error) throw error;
+        const metrics = data?.[0];
+        if (!metrics) throw new Error('Analytics data was not returned.');
 
         if (active) {
           setReport({
-            totalUsers: profiles.length,
-            farmers,
-            students,
-            admins,
-            moderators,
-            courses: coursesRes?.count ?? 0,
-            quizzes: quizzesRes?.count ?? 0,
-            quizAttempts: attemptsRes?.count ?? 0,
-            certificates: certsRes?.count ?? 0,
-            forumPosts: postsRes?.count ?? 0,
-            reminders: remRes?.count ?? 0,
-            visitors: visitsRes?.count ?? 0,
-            pageViews: viewsRes?.count ?? 0,
+            totalUsers: metrics.total_users,
+            farmers: metrics.farmers,
+            students: metrics.students,
+            admins: metrics.admins,
+            moderators: metrics.moderators,
+            courses: metrics.courses,
+            quizzes: metrics.quizzes,
+            quizAttempts: metrics.quiz_attempts,
+            certificates: metrics.certificates,
+            forumPosts: metrics.forum_posts,
+            reminders: metrics.reminders,
+            visitors: metrics.visitors,
+            pageViews: metrics.page_views,
           });
         }
       } catch (error) {

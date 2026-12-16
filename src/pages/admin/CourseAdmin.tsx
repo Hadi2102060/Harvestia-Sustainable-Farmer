@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
-import { useAuth } from '@/hooks/useAuth'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -40,7 +39,6 @@ const emptyForm: Editable = {
 }
 
 export default function CourseAdmin() {
-  const { user, isGuest } = useAuth()
   const { toast } = useToast()
   const [courses, setCourses] = useState<CourseRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -55,14 +53,6 @@ export default function CourseAdmin() {
   const [expandedLesson, setExpandedLesson] = useState<string | null>(null)
   const [previewLesson, setPreviewLesson] = useState<string | null>(null)
   
-  const isAdmin = useMemo(() => {
-    if (!user || isGuest) return false
-    const allowRaw = (import.meta as unknown as { env: Record<string, string | undefined> }).env?.VITE_ADMIN_EMAILS
-    const allowList = (allowRaw || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
-    const email = user.email?.toLowerCase() || ''
-    return allowList.length ? allowList.includes(email) : false
-  }, [user, isGuest])
-
   useEffect(() => {
     let active = true
     async function load() {
@@ -348,22 +338,6 @@ export default function CourseAdmin() {
       }
     }
     setLoading(false)
-  }
-
-  if (!isAdmin) {
-    return (
-      <div className="w-full py-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Course Admin</CardTitle>
-            <CardDescription>You are not authorized to access this page.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">Ask an administrator to add your email to VITE_ADMIN_EMAILS in the environment.</p>
-          </CardContent>
-        </Card>
-      </div>
-    )
   }
 
   return (

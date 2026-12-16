@@ -11,6 +11,7 @@ import { hasEmailOutsideApprovedTeamFields, isPublicationActive, preparePublishe
 
 const mocks = vi.hoisted(() => ({
   adminAllowed: true,
+  portalRole: 'admin' as string | null,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   publicRow: null as any,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,7 +54,9 @@ function queryFor(table: string) {
 }
 
 mocks.supabase.from = (table: string) => queryFor(table)
-mocks.supabase.rpc = async () => ({ data: mocks.adminAllowed, error: null })
+mocks.supabase.rpc = async (functionName: string) => functionName === 'get_admin_portal_role'
+  ? ({ data: mocks.portalRole, error: null })
+  : ({ data: mocks.adminAllowed, error: null })
 mocks.supabase.channel = () => {
   const channel = { on: () => channel, subscribe: () => channel }
   return channel
@@ -83,14 +86,18 @@ function seedRows() {
   }
 }
 
-function renderAdmin() {
+function renderAdmin(initialEntry = '/admin/docs') {
   return render(
-    <MemoryRouter initialEntries={['/admin/docs']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/" element={<div>Main site</div>} />
         <Route path="/auth" element={<div>Sign in</div>} />
         <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<div>Admin dashboard</div>} />
           <Route path="docs" element={<DocumentationAdmin />} />
+          <Route path="users" element={<div>User management private</div>} />
+          <Route path="profile" element={<div>Admin profile private</div>} />
+          <Route path="health" element={<div>System health private</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -101,6 +108,7 @@ describe('project documentation module', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.adminAllowed = true
+    mocks.portalRole = 'admin'
     seedRows()
   })
 
@@ -125,13 +133,17 @@ describe('project documentation module', () => {
     expect(hasEmailOutsideApprovedTeamFields({ ...sampleContent, sections: [{ ...sampleContent.sections[0], body: 'Contact person@example.com' }] })).toBe(true)
   })
 
-  it('defines database policies for scheduled public reads and admin-only drafts', () => {
+  it('defines database policies for scheduled public reads and role-gated documentation management', () => {
     const migration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261216040000_project_documentation.sql'), 'utf8')
+    const roleMigration = readFileSync(resolve(process.cwd(), 'supabase/migrations/20261218010000_moderator_admin_portal.sql'), 'utf8')
     expect(migration).toContain('Public can read published project documentation')
     expect(migration).toContain('publish_at <= now()')
     expect(migration).toContain('unpublish_at > now()')
     expect(migration).toContain('Admins can manage project documentation drafts')
     expect(migration).toContain('WITH CHECK (public.is_admin())')
+    expect(roleMigration).toContain('CREATE OR REPLACE FUNCTION public.is_admin_or_moderator()')
+    expect(roleMigration).toContain('Management portal can manage project documentation drafts')
+    expect(roleMigration).toContain('WITH CHECK (public.is_admin_or_moderator())')
     expect(migration).toContain('REVOKE ALL ON public.project_documentation_drafts FROM PUBLIC, anon')
     expect(migration).toContain("'2027-06-10 00:00:00+06'::timestamptz")
     expect(migration).toContain("'2027-06-14 23:59:00+06'::timestamptz")
@@ -152,11 +164,39 @@ describe('project documentation module', () => {
     expect(screen.queryByRole('heading', { name: 'Harvestia Test Docs' })).not.toBeInTheDocument()
   })
 
-  it('keeps documentation editing behind the existing admin role check', async () => {
-    mocks.adminAllowed = false
+  it('keeps documentation editing behind the portal role check', async () => {
+    mocks.portalRole = null
     renderAdmin()
     expect(await screen.findByText('Main site')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Documentation Manager' })).not.toBeInTheDocument()
+  })
+
+  it('allows moderators into the portal while hiding administrator-only navigation', async () => {
+    mocks.portalRole = 'moderator'
+    renderAdmin()
+    expect(await screen.findByRole('heading', { name: 'Documentation Manager' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'System Health' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Users & Moderators' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Admin Profile' })).not.toBeInTheDocument()
+  })
+
+  it('keeps all administrator-only navigation and routes available to admins', async () => {
+    renderAdmin('/admin/profile')
+    expect(await screen.findByText('Admin profile private')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'System Health' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Users & Moderators' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Admin Profile' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['/admin/users', 'User management private'],
+    ['/admin/profile', 'Admin profile private'],
+    ['/admin/health', 'System health private'],
+  ])('redirects moderators from restricted route %s', async (path, restrictedContent) => {
+    mocks.portalRole = 'moderator'
+    renderAdmin(path)
+    expect(await screen.findByText('Admin dashboard')).toBeInTheDocument()
+    expect(screen.queryByText(restrictedContent)).not.toBeInTheDocument()
   })
 
   it('saves drafts privately and publishes content with a schedule', async () => {
