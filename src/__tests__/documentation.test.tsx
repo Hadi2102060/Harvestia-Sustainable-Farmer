@@ -103,6 +103,7 @@ function renderAdmin(initialEntry = '/admin/docs') {
         <Route path="/admin/login" element={<div>Admin sign in</div>} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<div>Admin dashboard</div>} />
+          <Route path="analytics" element={<div>Analytics content</div>} />
           <Route path="docs" element={<DocumentationAdmin />} />
           <Route path="users" element={<div>User management private</div>} />
           <Route path="profile" element={<div>Admin profile private</div>} />
@@ -231,6 +232,14 @@ describe('project documentation module', () => {
     expect(screen.getByRole('link', { name: 'System Health' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Users & Moderators' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Admin Profile' })).toBeInTheDocument()
+  })
+
+  it('keeps the admin shell mounted while switching sidebar routes', async () => {
+    renderAdmin('/admin')
+    fireEvent.click(await screen.findByRole('link', { name: 'Site Analytics & Reports' }))
+    expect(await screen.findByText('Analytics content')).toBeInTheDocument()
+    expect(screen.getByText('Harvestia control center')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Admin management' })).toBeInTheDocument()
   })
 
   it.each([
