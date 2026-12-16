@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, Navigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -280,9 +280,9 @@ export const AdminLayout: React.FC = () => {
         </header>
 
         <main className="min-h-0 flex-1 w-full overflow-x-hidden p-4 sm:p-6 lg:p-8">
-          <div key={location.pathname} className="animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+          <Suspense fallback={<div className="grid min-h-[40vh] place-items-center text-sm text-muted-foreground">Loading admin page…</div>}>
             <Outlet context={{ isAdmin }} />
-          </div>
+          </Suspense>
         </main>
         <footer className="flex items-center justify-between gap-3 border-t bg-background/70 px-4 py-2 text-[10px] text-muted-foreground sm:px-6">
           <span>Harvestia Admin · {new Date().getFullYear()}</span>
