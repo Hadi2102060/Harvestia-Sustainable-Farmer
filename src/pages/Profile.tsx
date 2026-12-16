@@ -16,18 +16,6 @@ export default function Profile() {
   const { user, profile, fetchUserProfile, isGuest, loading: authLoading } = useAuth()
   const { courseProgress, gameScores, loading: progressLoading, error: progressError } = useUserProgress()
   const { all: allAchievements, earnedIds, certCount, loading: achLoading, error: achError } = useAchievements()
-  
-  console.log('Profile: Component data:', { 
-    user: user?.id, 
-    profile, 
-    isGuest, 
-    courseProgress: courseProgress.length,
-    gameScores: gameScores.length,
-    allAchievements: allAchievements.length,
-    earnedIds: earnedIds.size,
-    progressLoading,
-    achLoading
-  })
   const [editMode, setEditMode] = React.useState(false)
   const [displayName, setDisplayName] = React.useState(profile?.display_name ?? '')
   const [location, setLocation] = React.useState(profile?.location ?? '')
@@ -96,8 +84,6 @@ export default function Profile() {
     
     setAvatarUploading(true)
     try {
-      console.log('Profile: Processing avatar file:', file.name, file.size)
-      
       // Convert to base64 data URL
       const reader = new FileReader()
       const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -105,8 +91,6 @@ export default function Profile() {
         reader.onerror = reject
         reader.readAsDataURL(file)
       })
-      
-      console.log('Profile: File converted to base64, length:', dataUrl.length)
       
       // Save data URL directly to profile
       const { error: saveErr } = await supabase
@@ -118,7 +102,7 @@ export default function Profile() {
       
       if (saveErr) {
         console.error('Profile: Save error:', saveErr)
-        toast({ title: 'Profile update failed', description: saveErr.message, variant: 'destructive' })
+        toast({ title: 'Profile update failed', description: 'Please try again later.', variant: 'destructive' })
         return
       }
       
@@ -183,7 +167,8 @@ export default function Profile() {
         if (user) {
           const { error: locErr } = await supabase.from('profiles').upsert({ user_id: user.id, location: resolved }, { onConflict: 'user_id' })
           if (locErr) {
-            toast({ title: 'Location save failed', description: locErr.message, variant: 'destructive' })
+            console.error('Could not save profile location:', locErr)
+            toast({ title: 'Location save failed', description: 'Please try again later.', variant: 'destructive' })
           } else {
             await fetchUserProfile(user.id)
             toast({ title: 'Location updated', description: resolved })
@@ -219,7 +204,8 @@ export default function Profile() {
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword })
       if (error) {
-        toast({ title: 'Password change failed', description: error.message, variant: 'destructive' })
+        console.error('Could not update password:', error)
+        toast({ title: 'Password change failed', description: 'Please try again later.', variant: 'destructive' })
         return
       }
       toast({ title: 'Password updated' })

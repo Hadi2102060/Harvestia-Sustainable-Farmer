@@ -100,7 +100,7 @@ export function UnityGameIntegration({
           await document.exitFullscreen()
         }
       } catch (e) {
-        console.log('Exit fullscreen failed')
+        console.warn('Could not exit fullscreen mode:', e)
       }
       setIsFullscreen(false)
     }

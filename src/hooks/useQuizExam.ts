@@ -63,9 +63,7 @@ export function useQuizExam() {
   const [loading, setLoading] = useState(false)
   
 
-
   const getQuizWithQuestions = useCallback(async (quizId: string): Promise<QuizData | null> => {
-    console.log('useQuizExam: Getting quiz with ID:', quizId)
     setLoading(true)
     try {
       // Get quiz from database
@@ -74,8 +72,6 @@ export function useQuizExam() {
         .select('id, title, difficulty, nasa_topic, questions_count')
         .eq('id', quizId)
         .single()
-
-      console.log('useQuizExam: Database query result:', { quiz, quizError })
 
       if (quizError || !quiz) {
         console.error('useQuizExam: Quiz not found in database:', quizError)

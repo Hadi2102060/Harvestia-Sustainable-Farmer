@@ -73,8 +73,8 @@ export function AuthDialog() {
       const returnTo = new URLSearchParams(location.search).get('returnTo')
       navigate(returnTo || location.pathname || '/')
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Please check your credentials'
-      toast({ title: 'Sign in failed', description: message, variant: 'destructive' })
+      console.error('Sign in failed:', err)
+      toast({ title: 'Sign in failed', description: 'Please check your details and try again.', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -110,8 +110,8 @@ export function AuthDialog() {
       const returnTo = new URLSearchParams(location.search).get('returnTo')
       navigate(returnTo || location.pathname || '/')
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Please try again'
-      toast({ title: 'Sign up failed', description: message, variant: 'destructive' })
+      console.error('Sign up failed:', err)
+      toast({ title: 'Sign up failed', description: 'Please check your details and try again.', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -185,8 +185,8 @@ export function AuthDialog() {
                         toast({ title: 'Reset email sent', description: 'Check your inbox for a link to reset your password.' })
                         setIsOpen(false)
                       } catch (err) {
-                        const message = err instanceof Error ? err.message : 'Failed to send reset email'
-                        toast({ title: 'Could not send email', description: message, variant: 'destructive' })
+                        console.error('Could not send password reset email:', err)
+                        toast({ title: 'Could not send email', description: 'Please try again later.', variant: 'destructive' })
                       }
                     }}
                     className="text-sm text-primary underline underline-offset-2"

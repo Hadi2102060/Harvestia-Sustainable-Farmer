@@ -334,11 +334,9 @@ export default function MiniGames() {
           setStatsError(null)
         }
       } catch (error) {
+        console.error('Could not load live game statistics:', error)
         if (active) {
-          const message = error instanceof Error ? error.message : 'Could not load game statistics.'
-          setStatsError(/PGRST202|schema cache|could not find the function/i.test(message)
-            ? 'Apply the latest Supabase game-progress and game-ratings migrations to enable live statistics and ratings.'
-            : message)
+          setStatsError('Live game statistics are temporarily unavailable. Please try again later.')
         }
       } finally {
         if (active) setStatsLoading(false)
@@ -368,12 +366,10 @@ export default function MiniGames() {
       setStatsRefreshVersion((version) => version + 1)
       return { success: true, message: 'Thanks — your rating has been saved.' }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not save your rating.'
+      console.error('Could not save game rating:', error)
       return {
         success: false,
-        message: /PGRST202|schema cache|could not find the function/i.test(message)
-          ? 'Apply the game-ratings migration in Supabase before rating games.'
-          : message,
+        message: 'Could not save your rating. Please try again later.',
       }
     }
   }
@@ -485,13 +481,6 @@ export default function MiniGames() {
           </Card>
         </Link>
       </div>
-      <p className="mb-5 text-sm text-muted-foreground">
-        {publicStats?.ratingCount
-          ? `Average rating from ${publicStats.ratingCount} player ratings. `
-          : 'No player ratings yet; sign in and rate a game to calculate the average. '}
-        Global player and score totals include recorded game completions.
-      </p>
-
       {statsError && (
         <p role="alert" className="mb-5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
           Could not load live game statistics: {statsError}. The page will retry automatically.

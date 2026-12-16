@@ -44,8 +44,9 @@ export default function MiniGamesLeaderboard() {
           setError(null)
         }
       } catch (fetchError) {
+        console.error('Could not load the game leaderboard:', fetchError)
         if (active) {
-          setError(fetchError instanceof Error ? fetchError.message : 'Could not load the leaderboard.')
+          setError('The leaderboard is temporarily unavailable. Please try again later.')
         }
       } finally {
         if (active) setLoading(false)
@@ -83,7 +84,7 @@ export default function MiniGamesLeaderboard() {
         <CardContent>
           {error ? (
             <p role="alert" className="text-sm text-destructive">
-              Could not load the leaderboard: {error}. Apply the latest Supabase game-progress migration and try again.
+              {error}
             </p>
           ) : loading ? (
             <p className="text-sm text-muted-foreground">Loading leaderboard…</p>

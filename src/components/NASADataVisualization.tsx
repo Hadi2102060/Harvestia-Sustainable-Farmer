@@ -369,7 +369,7 @@ export default function NASADataVisualization({ dataType, location = "global", t
 
         {!loading && !error && !locating && (!needsCoordinates || coords) && !nasaData?.data && (
           <Alert>
-            <AlertDescription>No observations returned. Check Supabase configuration and try again later.</AlertDescription>
+            <AlertDescription>No observations are available for this selection. Please try another date or location.</AlertDescription>
           </Alert>
         )}
 

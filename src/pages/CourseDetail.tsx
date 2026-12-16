@@ -207,8 +207,7 @@ export default function CourseDetail() {
               <CardTitle className="text-lg">Lessons</CardTitle>
               <CardDescription>Tick off lessons as you complete them</CardDescription>
             </div>
-            <div className="text-sm text-muted-foreground flex items-center gap-3">
-              <div>{dbLessons ? `Using ${dbLessons.length} lesson(s) from database` : 'Using synthesized/local lessons'}</div>
+            <div className="flex items-center">
               <Button variant="outline" size="sm" onClick={() => void fetchDbLessons()}>Reload lessons</Button>
             </div>
           </div>

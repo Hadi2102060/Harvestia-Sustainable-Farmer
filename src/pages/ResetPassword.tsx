@@ -41,7 +41,8 @@ export default function ResetPassword() {
     try {
       const { error } = await supabase.auth.updateUser({ password })
       if (error) {
-        toast({ title: 'Failed to update password', description: error.message, variant: 'destructive' })
+        console.error('Could not update password:', error)
+        toast({ title: 'Failed to update password', description: 'Please try again later.', variant: 'destructive' })
         return
       }
       toast({ title: 'Password updated', description: 'You can now sign in with your new password.' })

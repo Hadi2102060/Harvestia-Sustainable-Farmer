@@ -50,7 +50,10 @@ describe('user game progress', () => {
   })
 
   it('reports database failures instead of silently recording a score', async () => {
-    rpcMock.mockResolvedValue({ data: null, error: { message: 'Migration required' } })
+    rpcMock.mockResolvedValue({
+      data: null,
+      error: { message: 'Could not find the function public.record_game_score in the schema cache' },
+    })
     const { result } = renderHook(() => useUserProgress())
     await waitFor(() => expect(result.current.loading).toBe(false))
 
@@ -60,12 +63,12 @@ describe('user game progress', () => {
 
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Unable to save game progress',
-      description: 'Migration required',
+      description: 'Game progress is temporarily unavailable. Please try again later.',
       variant: 'destructive',
     }))
   })
 
-  it('explains when a game row is missing from Supabase', async () => {
+  it('shows a user-friendly message when a game row is missing', async () => {
     rpcMock.mockResolvedValue({
       data: null,
       error: { message: 'violates foreign key constraint "user_game_scores_game_id_fkey"' },
@@ -79,7 +82,7 @@ describe('user game progress', () => {
 
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({
       title: 'Unable to save game progress',
-      description: 'The game is missing from Supabase. Run 20261217030000_seed_weather_pattern_game.sql, then retry.',
+      description: 'Game progress is temporarily unavailable. Please try again later.',
       variant: 'destructive',
     }))
   })

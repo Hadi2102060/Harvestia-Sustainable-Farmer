@@ -108,7 +108,8 @@ export default function VerifyCertificate() {
         setCourse(null)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Lookup failed')
+      console.error('Certificate verification failed:', e)
+      setError('We could not verify this certificate right now. Please try again later.')
     } finally {
       setLoading(false)
     }

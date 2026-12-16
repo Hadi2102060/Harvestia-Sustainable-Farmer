@@ -91,21 +91,11 @@ export default function QuizExam() {
   useEffect(() => {
     let active = true
     async function run() {
-      if (!quizId) {
-        console.log('QuizExam: No quizId provided')
-        return
-      }
-      console.log('QuizExam: Loading quiz with ID:', quizId)
+      if (!quizId) return
       try {
         const q = await getQuizWithQuestions(quizId)
-        console.log('QuizExam: Quiz loaded successfully:', q)
         if (active) {
           setQuiz(q)
-          if (!q) {
-            console.error('QuizExam: Quiz is null after loading')
-          } else {
-            console.log('QuizExam: Quiz questions count:', q.questions.length)
-          }
         }
       } catch (error) {
         console.error('QuizExam: Error loading quiz:', error)

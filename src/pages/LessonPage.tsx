@@ -108,8 +108,6 @@ export default function LessonPage() {
     }
   }, [lessonId])
 
-  const isDb = !!dbLesson
-
   const effectiveLesson = dbLesson ?? lesson
 
   // Completion state stored per-user per-course in localStorage (same key as CourseDetail)
@@ -204,7 +202,6 @@ export default function LessonPage() {
           <div className="flex items-center justify-between">
             <CardTitle className="text-2xl">{effectiveLesson.title}</CardTitle>
             <div className="flex items-center gap-3">
-              <div className="text-sm text-muted-foreground">{isDb ? 'Loaded from DB' : 'Using fallback lesson'}</div>
               <Button size="sm" variant={completed ? 'secondary' : 'default'} onClick={markToggle}>
                 {completed ? 'Mark Incomplete' : 'Mark Complete'}
               </Button>

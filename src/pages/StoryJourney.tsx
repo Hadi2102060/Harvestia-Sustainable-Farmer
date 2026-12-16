@@ -48,13 +48,11 @@ export default function StoryJourney() {
 
   useEffect(() => {
     // Wait for auth state to resolve; if not authenticated, send to auth with redirect back to this page
-    console.log('StoryJourney: Auth state check - loading:', loading, 'isAuthenticated:', isAuthenticated, 'isGuest:', isGuest)
     if (!loading && !isAuthenticated) {
       const from = encodeURIComponent(location.pathname + location.search)
-      console.log('StoryJourney: Redirecting to auth with redirect:', from)
       navigate(`/auth?redirect=${from}`)
     }
-  }, [isAuthenticated, loading, navigate, location, isGuest])
+  }, [isAuthenticated, loading, navigate, location])
 
   // When coming back from a chapter with a completion, refresh progress and surface a toast
   useEffect(() => {

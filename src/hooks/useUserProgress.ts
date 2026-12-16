@@ -70,14 +70,11 @@ export const useUserProgress = () => {
       if (courseError) throw courseError
 
       // Fetch story progress
-      console.log('useUserProgress: Fetching story progress for user:', user.id)
       const { data: storyData, error: storyError } = await supabase
         .from('user_story_progress')
         .select('*')
         .eq('user_id', user.id)
 
-      console.log('useUserProgress: Story progress result:', { storyData, storyError })
-      
       if (storyError) throw storyError
 
       // Fetch game scores
@@ -253,11 +250,9 @@ export const useUserProgress = () => {
       const missingGameSeed = /user_game_scores_game_id_fkey/i.test(message)
       toast({
         title: 'Unable to save game progress',
-        description: requiresMigration
-          ? 'Apply the latest Supabase game-progress migration, then try again.'
-          : missingGameSeed
-            ? 'The game is missing from Supabase. Run 20261217030000_seed_weather_pattern_game.sql, then retry.'
-          : message,
+        description: requiresMigration || missingGameSeed
+          ? 'Game progress is temporarily unavailable. Please try again later.'
+          : 'Could not save game progress. Please try again later.',
         variant: 'destructive'
       })
       return false

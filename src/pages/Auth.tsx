@@ -17,6 +17,8 @@ interface AuthProps {
   adminMode?: boolean
 }
 
+const AUTH_UNAVAILABLE_MESSAGE = 'Account access is temporarily unavailable. Please try again later.'
+
 export default function Auth({ adminMode = false }: AuthProps) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -39,13 +41,12 @@ export default function Auth({ adminMode = false }: AuthProps) {
   const isAdminLogin = adminMode || redirectPath === '/admin' || redirectPath.startsWith('/admin/')
   const { toast } = useToast()
   const { enterGuestMode } = useAuth()
-  // const isDev = import.meta.env.DEV
 
   const mapSupabaseAuthError = (raw: unknown, ctx: 'signin' | 'signup') => {
     const msg = typeof raw === 'string' ? raw : (raw as { message?: string })?.message || 'Unexpected error'
     const lower = msg.toLowerCase()
     if (lower.includes('signups not allowed')) {
-      return 'Sign-ups are disabled in this project. Enable Email provider and allow new users in Supabase Auth → Providers.'
+      return 'Account registration is currently unavailable. Please try again later.'
     }
     if (lower.includes('already registered')) {
       return 'This email is already registered. Try signing in or resetting your password.'
@@ -62,53 +63,9 @@ export default function Auth({ adminMode = false }: AuthProps) {
     if (ctx === 'signup' && lower.includes('invalid email')) {
       return 'Invalid email address. Please enter a valid email.'
     }
-    return msg
-  }
-
-  // Verify DB linkage by checking/creating a profiles row for the current user
-  const verifyAndEnsureProfile = async () => {
-    try {
-      const { data: userRes, error: userErr } = await supabase.auth.getUser()
-      if (userErr) {
-        console.warn('[Auth] verify profile: getUser error', userErr)
-        return
-      }
-      const user = userRes.user
-      if (!user) return
-
-      const { count, error } = await supabase
-        .from('profiles')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-
-      if (error) {
-        console.warn('[Auth] verify profile: select error', error)
-        toast({ title: 'DB check', description: `Profiles query failed: ${error.message}` })
-        return
-      }
-
-      if (!count || count === 0) {
-        const displayName = user.email ? user.email.split('@')[0] : null
-        const { error: upsertErr } = await supabase.from('profiles').upsert({
-          user_id: user.id,
-          display_name: displayName,
-          level: 1,
-          experience_points: 0,
-        })
-        if (upsertErr) {
-          console.warn('[Auth] verify profile: upsert error', upsertErr)
-          toast({ title: 'DB check', description: `Created profile failed: ${upsertErr.message}` })
-          return
-        }
-        toast({ title: 'DB check', description: 'Profile created successfully.' })
-      } else {
-        toast({ title: 'DB check', description: 'Profile exists and is readable.' })
-      }
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      console.warn('[Auth] verify profile: exception', msg)
-      toast({ title: 'DB check', description: `Exception: ${msg}` })
-    }
+    return ctx === 'signin'
+      ? 'We could not sign you in. Check your details and try again.'
+      : 'We could not create your account. Please try again.'
   }
 
   useEffect(() => {
@@ -130,7 +87,8 @@ export default function Auth({ adminMode = false }: AuthProps) {
         navigate(redirectPath)
       } catch (reason) {
         if (active) {
-          setError(reason instanceof Error ? reason.message : 'Could not verify your account.')
+          console.error('Could not verify account access:', reason)
+          setError('We could not verify your account. Please try again later.')
         }
       }
     }
@@ -145,7 +103,7 @@ export default function Auth({ adminMode = false }: AuthProps) {
 
     try {
       if (missingEnv) {
-        setError('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env, then restart the dev server.')
+        setError(AUTH_UNAVAILABLE_MESSAGE)
         return
       }
       const { error } = await supabase.auth.signInWithPassword({
@@ -168,13 +126,11 @@ export default function Auth({ adminMode = false }: AuthProps) {
           title: "Welcome back!",
           description: "You have successfully signed in.",
         })
-        // Post-auth DB verification (only when we have a session)
-        await verifyAndEnsureProfile()
-  navigate(redirectPath)
+        navigate(redirectPath)
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'An unexpected error occurred'
-      setError(message)
+      console.error('Sign-in failed:', err)
+      setError('We could not sign you in. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -200,7 +156,7 @@ export default function Auth({ adminMode = false }: AuthProps) {
 
     try {
       if (missingEnv) {
-        setError('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env, then restart the dev server.')
+        setError(AUTH_UNAVAILABLE_MESSAGE)
         return
       }
       const redirectUrl = `${window.location.origin}/`
@@ -223,17 +179,15 @@ export default function Auth({ adminMode = false }: AuthProps) {
         // If email confirmations are off, Supabase may return a session
         if (data?.session) {
           toast({ title: 'Account created!', description: 'You are now signed in.' })
-          // Post-auth DB verification
-          await verifyAndEnsureProfile()
           navigate('/')
         } else {
-          setInfo('Account created. Please check your email to confirm your account. If you did not receive it, click Resend Confirmation and verify URL settings in Supabase Auth → URL Configuration.')
+          setInfo('Account created. Please check your email to confirm your account. If you do not see it, check your spam folder or resend the confirmation email.')
           toast({ title: 'Account created!', description: 'Check your email to confirm your account.' })
         }
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'An unexpected error occurred'
-      setError(message)
+      console.error('Sign-up failed:', err)
+      setError('We could not create your account. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -244,7 +198,7 @@ export default function Auth({ adminMode = false }: AuthProps) {
     setError('')
     try {
       if (missingEnv) {
-        setError('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env, then restart the dev server.')
+        setError(AUTH_UNAVAILABLE_MESSAGE)
         return
       }
       const redirectUrl = `${window.location.origin}/`
@@ -252,11 +206,14 @@ export default function Auth({ adminMode = false }: AuthProps) {
         email,
         options: { emailRedirectTo: redirectUrl }
       })
-      if (error) setError(error.message)
+      if (error) {
+        console.error('Could not send magic link:', error)
+        setError('Could not send the sign-in link. Please try again.')
+      }
       else toast({ title: 'Magic link sent', description: 'Check your email to sign in.' })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to send magic link'
-      setError(message)
+      console.error('Could not send magic link:', err)
+      setError('Could not send the sign-in link. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -274,15 +231,18 @@ export default function Auth({ adminMode = false }: AuthProps) {
     setError('')
     try {
       if (missingEnv) {
-        setError('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env, then restart the dev server.')
+        setError(AUTH_UNAVAILABLE_MESSAGE)
         return
       }
       const { error } = await supabase.auth.resend({ type: 'signup', email })
-      if (error) setError(error.message)
+      if (error) {
+        console.error('Could not resend confirmation email:', error)
+        setError('Could not resend the confirmation email. Please try again.')
+      }
       else toast({ title: 'Confirmation email resent', description: 'Check your inbox to confirm your account.' })
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to resend confirmation email'
-      setError(message)
+      console.error('Could not resend confirmation email:', err)
+      setError('Could not resend the confirmation email. Please try again.')
     } finally {
       setIsLoading(false)
     }
@@ -349,10 +309,7 @@ export default function Auth({ adminMode = false }: AuthProps) {
             {missingEnv && (
               <Alert variant="destructive">
                 <AlertDescription>
-                  Supabase environment variables are missing. Set either:
-                  - VITE_SUPABASE_URL or VITE_SUPABASE_PROJECT_ID
-                  - VITE_SUPABASE_ANON_KEY or VITE_SUPABASE_PUBLISHABLE_KEY
-                  Then restart the dev server to enable sign in/up.
+                  {AUTH_UNAVAILABLE_MESSAGE}
                 </AlertDescription>
               </Alert>
             )}
@@ -366,8 +323,6 @@ export default function Auth({ adminMode = false }: AuthProps) {
                 <AlertDescription>{info}</AlertDescription>
               </Alert>
             )}
-
-            {/* Dev debug panel removed per request */}
 
             <Tabs defaultValue="signin" className="space-y-4">
               <TabsList className={`grid w-full ${isAdminLogin ? 'grid-cols-1' : 'grid-cols-2'}`}>

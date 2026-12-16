@@ -95,7 +95,7 @@ describe('dynamic mini-game catalog', () => {
     renderMiniGames()
 
     expect(await screen.findByText('—')).toBeInTheDocument()
-    expect(screen.getByText(/No player ratings yet/)).toBeInTheDocument()
+    expect(screen.queryByText(/No player ratings yet|Global player and score totals/)).not.toBeInTheDocument()
   })
 
   it('opens the dedicated leaderboard page from the stats card', async () => {

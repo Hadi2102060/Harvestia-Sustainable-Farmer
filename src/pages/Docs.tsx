@@ -144,14 +144,18 @@ export default function Docs() {
           .eq('id', 'harvestia')
           .maybeSingle() as { data: ProjectDocumentationRecord | null; error: { message: string } | null }
         if (!active) return
-        if (queryError) setError(queryError.message)
+        if (queryError) {
+          console.error('Could not load public documentation:', queryError)
+          setError('Documentation is temporarily unavailable. Please try again later.')
+        }
         else {
           setError(null)
           setRecord(data)
           setContent(data ? parseDocumentationContent(data.published_content) : null)
         }
       } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : 'Could not load documentation.')
+        console.error('Could not load public documentation:', reason)
+        if (active) setError('Documentation is temporarily unavailable. Please try again later.')
       } finally {
         if (active && initialLoad) setLoading(false)
       }
@@ -279,7 +283,7 @@ export default function Docs() {
 
   if (loading) return <DocsLoading />
   if (error) return (
-    <div className="container max-w-3xl py-20"><Alert variant="destructive"><AlertTitle>Documentation unavailable</AlertTitle><AlertDescription>{error}. Apply the project documentation migration and confirm the public read policy is active.</AlertDescription></Alert></div>
+    <div className="container max-w-3xl py-20"><Alert variant="destructive"><AlertTitle>Documentation unavailable</AlertTitle><AlertDescription>{error}</AlertDescription></Alert></div>
   )
   if (!record || !content || !publicationActive) return (
     <div className="container max-w-3xl py-24 text-center">

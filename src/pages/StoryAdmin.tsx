@@ -198,10 +198,8 @@ export default function StoryAdmin() {
       const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`
       const filePath = `public/${fileName}` // Add public folder
 
-      console.log('Uploading image:', { fileName, filePath, fileSize: file.size, fileType: file.type })
-
       // Try upload with different options
-      const { data: uploadData, error: uploadError } = await supabase.storage
+      const { error: uploadError } = await supabase.storage
         .from('story-images')
         .upload(filePath, file, {
           cacheControl: '3600',
@@ -227,14 +225,10 @@ export default function StoryAdmin() {
         throw uploadError
       }
 
-      console.log('Upload successful:', uploadData)
-
       const { data } = supabase.storage
         .from('story-images')
         .getPublicUrl(filePath)
 
-      console.log('Public URL:', data.publicUrl)
-      
       toast({ 
         title: 'Success', 
         description: 'Image uploaded successfully',

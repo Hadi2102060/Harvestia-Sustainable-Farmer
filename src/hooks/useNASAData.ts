@@ -74,9 +74,8 @@ export const useNASAData = () => {
 
       return data
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch NASA data'
-      setError(errorMessage)
-      console.error(`NASA ${request.dataType} request failed`, errorMessage)
+      console.error(`NASA ${request.dataType} request failed`, err)
+      setError('Satellite observations are temporarily unavailable. Please try again later.')
       return null
     } finally {
       setLoading(false)
