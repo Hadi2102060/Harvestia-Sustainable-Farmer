@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate, Navigate, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate, Navigate, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   BookOpen,
@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
-import { supabase } from '@/integrations/supabase/client';
+import { getAdminPortalRole, type AdminPortalRole } from '@/lib/adminPortalAccess';
 
 const ADMIN_NAV = [
   { title: 'Overview', to: '/admin', icon: LayoutDashboard, end: true },
@@ -50,7 +50,8 @@ export const AdminLayout: React.FC = () => {
   const location = useLocation();
   const { user, profile, loading, isGuest } = useAuth();
   const [headerProfile, setHeaderProfile] = useState(profile);
-  const [adminRole, setAdminRole] = useState<'admin' | 'moderator' | null>(null);
+  const [adminRole, setAdminRole] = useState<AdminPortalRole | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);
   const userId = user?.id;
 
@@ -83,21 +84,42 @@ export const AdminLayout: React.FC = () => {
     if (loading) return () => { active = false };
     if (!user || isGuest) {
       setAdminRole(null);
+      setRoleError(null);
       setChecking(false);
       return () => { active = false };
     }
     setChecking(true);
-    void supabase.rpc('get_admin_portal_role').then(({ data, error }) => {
-      if (active) {
-        setAdminRole(!error && (data === 'admin' || data === 'moderator') ? data : null);
-        setChecking(false);
-      }
-    });
+    setAdminRole(null);
+    setRoleError(null);
+    void getAdminPortalRole()
+      .then((role) => { if (active) setAdminRole(role); })
+      .catch((error: unknown) => {
+        if (active) setRoleError(error instanceof Error ? error.message : 'Could not verify admin access.');
+      })
+      .finally(() => { if (active) setChecking(false); });
     return () => { active = false };
   }, [user, loading, isGuest]);
 
   if (loading || checking) return <div className="min-h-screen grid place-items-center">Verifying admin access…</div>;
-  if (!adminRole) return <Navigate to={user ? '/' : '/auth?redirect=/admin'} replace />;
+  if (!user || isGuest) {
+    return <Navigate to="/admin/login" state={{ from: `${location.pathname}${location.search}` }} replace />;
+  }
+  if (!adminRole) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-muted/30 p-4">
+        <section className="w-full max-w-lg rounded-2xl border bg-card p-8 text-center shadow-sm">
+          <ShieldCheck className="mx-auto h-10 w-10 text-muted-foreground" />
+          <h1 className="mt-4 text-2xl font-bold">Admin access required</h1>
+          <p className="mt-2 text-muted-foreground">
+            {roleError
+              ? `We could not verify this account’s admin access: ${roleError}`
+              : 'This account does not have an admin or moderator role. You can still use the public Harvestia site with this account.'}
+          </p>
+          <Button asChild className="mt-6"><Link to="/">Go to the public site</Link></Button>
+        </section>
+      </main>
+    );
+  }
   const isAdmin = adminRole === 'admin';
   const isAdminOnlyPath = ADMIN_ONLY_PATHS.some((path) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`),

@@ -8,11 +8,16 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Separator } from "@/components/ui/separator"
 import { Sprout, Leaf, Sun, Droplets } from "lucide-react"
 import { supabase } from "@/integrations/supabase/client"
-import { useLocation, useNavigate } from "react-router-dom"
+import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/hooks/useAuth"
+import { getAdminPortalRole } from "@/lib/adminPortalAccess"
 
-export default function Auth() {
+interface AuthProps {
+  adminMode?: boolean
+}
+
+export default function Auth({ adminMode = false }: AuthProps) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
@@ -27,7 +32,11 @@ export default function Auth() {
   const navigate = useNavigate()
   const location = useLocation()
   const searchParams = new URLSearchParams(location.search)
-  const redirectPath = searchParams.get('redirect') || '/'
+  const locationRedirect = (location.state as { from?: unknown } | null)?.from
+  const redirectPath = searchParams.get('redirect')
+    || (typeof locationRedirect === 'string' ? locationRedirect : null)
+    || (adminMode ? '/admin' : '/')
+  const isAdminLogin = adminMode || redirectPath === '/admin' || redirectPath.startsWith('/admin/')
   const { toast } = useToast()
   const { enterGuestMode } = useAuth()
   // const isDev = import.meta.env.DEV
@@ -105,14 +114,29 @@ export default function Auth() {
   useEffect(() => {
     // Check if user is already authenticated (only if env present)
     if (missingEnv) return
+    let active = true
     const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (session) {
-  navigate(redirectPath)
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        if (!active || !session) return
+        if (isAdminLogin) {
+          const role = await getAdminPortalRole()
+          if (!active) return
+          if (!role) {
+            setError('This account does not have an admin or moderator role. The public site remains available.')
+            return
+          }
+        }
+        navigate(redirectPath)
+      } catch (reason) {
+        if (active) {
+          setError(reason instanceof Error ? reason.message : 'Could not verify your account.')
+        }
       }
     }
-    checkAuth()
-  }, [navigate, missingEnv, redirectPath])
+    void checkAuth()
+    return () => { active = false }
+  }, [navigate, missingEnv, redirectPath, isAdminLogin])
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -133,6 +157,13 @@ export default function Auth() {
         console.error('[Auth] signIn error', error)
         setError(mapSupabaseAuthError(error.message, 'signin'))
       } else {
+        if (isAdminLogin) {
+          const role = await getAdminPortalRole()
+          if (!role) {
+            setError('This account does not have an admin or moderator role. Sign in here only with an authorized portal account.')
+            return
+          }
+        }
         toast({
           title: "Welcome back!",
           description: "You have successfully signed in.",
@@ -276,9 +307,9 @@ export default function Auth() {
               <Sprout className="h-8 w-8 text-primary" />
             </div>
           </div>
-          <h1 className="text-3xl font-bold text-foreground">Welcome to Harvestia</h1>
+          <h1 className="text-3xl font-bold text-foreground">{isAdminLogin ? 'Harvestia Admin' : 'Welcome to Harvestia'}</h1>
           <p className="text-muted-foreground">
-            Learn sustainable farming with NASA satellite data
+            {isAdminLogin ? 'Sign in with an authorized admin or moderator account.' : 'Learn sustainable farming with NASA satellite data'}
           </p>
         </div>
 
@@ -311,7 +342,7 @@ export default function Auth() {
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl text-center">Get Started</CardTitle>
             <CardDescription className="text-center">
-              Sign in to your account or create a new one
+              {isAdminLogin ? 'Admin portal sign in' : 'Sign in to your account or create a new one'}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -339,9 +370,9 @@ export default function Auth() {
             {/* Dev debug panel removed per request */}
 
             <Tabs defaultValue="signin" className="space-y-4">
-              <TabsList className="grid w-full grid-cols-2">
+              <TabsList className={`grid w-full ${isAdminLogin ? 'grid-cols-1' : 'grid-cols-2'}`}>
                 <TabsTrigger value="signin">Sign In</TabsTrigger>
-                <TabsTrigger value="signup">Sign Up</TabsTrigger>
+                {!isAdminLogin && <TabsTrigger value="signup">Sign Up</TabsTrigger>}
               </TabsList>
 
               <TabsContent value="signin">
@@ -381,7 +412,7 @@ export default function Auth() {
                 </form>
               </TabsContent>
 
-              <TabsContent value="signup">
+              {!isAdminLogin && <TabsContent value="signup">
                 <form onSubmit={handleSignUp} className="space-y-4">
                   <div className="space-y-2">
                     <Label htmlFor="signup-name">Display Name</Label>
@@ -438,10 +469,10 @@ export default function Auth() {
                     {isLoading ? "Creating Account..." : "Create Account"}
                   </Button>
                 </form>
-              </TabsContent>
+              </TabsContent>}
             </Tabs>
 
-            <div className="relative">
+            {!isAdminLogin && <div className="relative">
               <div className="absolute inset-0 flex items-center">
                 <Separator className="w-full" />
               </div>
@@ -450,16 +481,21 @@ export default function Auth() {
                   Or continue with
                 </span>
               </div>
-            </div>
+            </div>}
 
-            <Button
+            {!isAdminLogin && <Button
               variant="outline"
               onClick={handleGuestMode}
               className="w-full"
               disabled={isLoading}
             >
               Continue as Guest
-            </Button>
+            </Button>}
+            {isAdminLogin && (
+              <p className="text-center text-sm text-muted-foreground">
+                Need the public site? <Link to="/" className="font-medium text-primary underline-offset-4 hover:underline">Continue to Harvestia</Link>
+              </p>
+            )}
           </CardContent>
         </Card>
 

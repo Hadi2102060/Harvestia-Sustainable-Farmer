@@ -1,17 +1,20 @@
 import React from 'react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import Docs from '@/pages/Docs'
+import Auth from '@/pages/Auth'
 import DocumentationAdmin from '@/pages/admin/DocumentationAdmin'
 import { AdminLayout } from '@/components/AdminLayout'
+import { getAdminPortalRole } from '@/lib/adminPortalAccess'
 import { hasEmailOutsideApprovedTeamFields, isPublicationActive, preparePublishedDocumentation, publicationState, type ProjectDocumentationContent } from '@/lib/projectDocumentation'
 
 const mocks = vi.hoisted(() => ({
   adminAllowed: true,
   portalRole: 'admin' as string | null,
+  user: { id: 'admin-1', email: 'admin@example.test' } as { id: string; email: string } | null,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   publicRow: null as any,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,9 +65,14 @@ mocks.supabase.channel = () => {
   return channel
 }
 mocks.supabase.removeChannel = async () => undefined
+mocks.supabase.auth = {
+  getSession: async () => ({ data: { session: null }, error: null }),
+  signInWithPassword: async () => ({ error: null }),
+  getUser: async () => ({ data: { user: null }, error: null }),
+}
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: mocks.supabase }))
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'admin-1', email: 'admin@example.test' }, profile: null, loading: false, isGuest: false }) }))
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user, profile: null, loading: false, isGuest: false, enterGuestMode: vi.fn() }) }))
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }))
 
 const sampleContent: ProjectDocumentationContent = {
@@ -92,6 +100,7 @@ function renderAdmin(initialEntry = '/admin/docs') {
       <Routes>
         <Route path="/" element={<div>Main site</div>} />
         <Route path="/auth" element={<div>Sign in</div>} />
+        <Route path="/admin/login" element={<div>Admin sign in</div>} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<div>Admin dashboard</div>} />
           <Route path="docs" element={<DocumentationAdmin />} />
@@ -105,11 +114,24 @@ function renderAdmin(initialEntry = '/admin/docs') {
 }
 
 describe('project documentation module', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.adminAllowed = true
     mocks.portalRole = 'admin'
+    mocks.user = { id: 'admin-1', email: 'admin@example.test' }
     seedRows()
+  })
+
+  it.each([
+    ['admin', 'admin'],
+    ['moderator', 'moderator'],
+    ['user', null],
+    [null, null],
+  ])('recognizes only authorized portal roles (%s)', async (role, expected) => {
+    mocks.portalRole = role
+    await expect(getAdminPortalRole()).resolves.toBe(expected)
   })
 
   it('only considers published documentation active inside its optional schedule', () => {
@@ -154,6 +176,8 @@ describe('project documentation module', () => {
     render(<MemoryRouter><Docs /></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: 'Harvestia Test Docs' })).toBeInTheDocument()
     expect(screen.getByText(/Current implementation and accurate/)).toBeInTheDocument()
+    expect(screen.getByText('The pitch in 10 seconds')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Try the simulation/ })).toHaveAttribute('href', '/simulation')
     expect(screen.getByRole('navigation', { name: 'Documentation sections' })).toBeInTheDocument()
   })
 
@@ -167,8 +191,29 @@ describe('project documentation module', () => {
   it('keeps documentation editing behind the portal role check', async () => {
     mocks.portalRole = null
     renderAdmin()
-    expect(await screen.findByText('Main site')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Admin access required' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the public site' })).toBeInTheDocument()
+    expect(screen.queryByText('Main site')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Documentation Manager' })).not.toBeInTheDocument()
+  })
+
+  it('sends signed-out visitors to admin sign-in without opening the public site', async () => {
+    mocks.user = null
+    renderAdmin('/admin/docs')
+    expect(await screen.findByText('Admin sign in')).toBeInTheDocument()
+    expect(screen.queryByText('Main site')).not.toBeInTheDocument()
+  })
+
+  it('keeps non-admin users on the admin login page with a clear denial', async () => {
+    mocks.portalRole = 'user'
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://test.supabase.co')
+    vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key')
+    render(<MemoryRouter initialEntries={['/admin/login']}><Auth adminMode /></MemoryRouter>)
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'user@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
+    expect(await screen.findByText(/does not have an admin or moderator role/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Continue to Harvestia' })).toHaveAttribute('href', '/')
   })
 
   it('allows moderators into the portal while hiding administrator-only navigation', async () => {

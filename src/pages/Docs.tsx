@@ -21,6 +21,30 @@ const demoLinks = [
   { label: 'Community forum', to: '/community', icon: Leaf, note: 'Posts and replies' },
 ]
 
+const pitchHighlights = [
+  {
+    title: 'Learn',
+    description: 'Build practical knowledge through agriculture courses, quizzes, and story journeys.',
+    to: '/courses',
+    icon: BookOpen,
+    action: 'Explore learning',
+  },
+  {
+    title: 'Experiment',
+    description: 'Explore crop, soil, irrigation, and fertilizer trade-offs in an educational simulation.',
+    to: '/simulation',
+    icon: FlaskConical,
+    action: 'Try the simulation',
+  },
+  {
+    title: 'Connect to Earth data',
+    description: 'Explore supported NASA observations alongside farm learning—not as forecasts or field advice.',
+    to: '/#environmental-data',
+    icon: Satellite,
+    action: 'View data tools',
+  },
+]
+
 const implementedFeatures = [
   { title: 'Courses and lessons', to: '/courses', group: 'Learning' },
   { title: 'Quizzes and results', to: '/quizzes', group: 'Learning' },
@@ -291,6 +315,21 @@ export default function Docs() {
           <div className="hidden w-56 place-items-center rounded-[2rem] border bg-card/80 p-5 shadow-xl backdrop-blur lg:grid">
             <img src="/Team%20logo.jpg" alt="Harvestia project mark" className="aspect-square w-full rounded-2xl object-contain" />
             <p className="mt-3 text-sm font-medium">Sustainable agriculture learning</p>
+          </div>
+          <div className="mt-8 border-t border-border/60 pt-7 lg:col-span-2">
+            <div className="mb-4">
+              <p className="text-sm font-semibold text-primary">The pitch in 10 seconds</p>
+              <p className="mt-1 text-sm text-muted-foreground">One learning journey: understand a practice, explore a decision, then view the environmental context.</p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-3">
+              {pitchHighlights.map(({ title, description, to, icon: Icon, action }) => (
+                <Link key={title} to={to} className="group rounded-xl border bg-card/80 p-4 transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
+                  <div className="flex items-center gap-2 font-semibold"><span className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span>{title}</div>
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">{description}</p>
+                  <span className="mt-4 inline-flex items-center text-sm font-medium text-primary">{action}<ArrowUpRight className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>
