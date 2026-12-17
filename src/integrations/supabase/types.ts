@@ -377,6 +377,38 @@ export type Database = {
           },
         ]
       }
+      user_course_ratings: {
+        Row: {
+          course_id: string
+          created_at: string
+          rating: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          rating: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          rating?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_course_ratings_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_game_scores: {
         Row: {
           game_id: string
@@ -574,6 +606,18 @@ export type Database = {
       record_game_score: {
         Args: { p_game_id: string; p_score: number }
         Returns: undefined
+      }
+      record_course_rating: {
+        Args: { p_course_id: string; p_rating: number }
+        Returns: undefined
+      }
+      get_public_course_rating_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          course_id: string
+          rating_count: number
+          rating_sum: number
+        }[]
       }
       get_public_game_stats: {
         Args: Record<PropertyKey, never>

@@ -10,6 +10,9 @@ import { ProgressRing } from "@/components/ProgressRing"
 import type { Course } from '@/lib/courses'
 import { useCoursesCatalog } from '@/hooks/useCoursesCatalog'
 import { useUserProgress } from '@/hooks/useUserProgress'
+import { useCourseRatings } from '@/hooks/useCourseRatings'
+import { useAuth } from '@/hooks/useAuth'
+import { CourseRatingControl } from '@/components/CourseRatingControl'
 import { useNavigate } from 'react-router-dom'
 import { 
   BookOpen, 
@@ -50,18 +53,27 @@ function thumbnailTone(category: string) {
 
 export default function Courses() {
   const navigate = useNavigate()
-  const { courseProgress } = useUserProgress()
-  const { courses } = useCoursesCatalog()
+  const { user, isGuest } = useAuth()
+  const { courseProgress, loading: progressLoading, error: progressError } = useUserProgress()
+  const { courses, loading: coursesLoading } = useCoursesCatalog()
+  const { ratings, myRatings, loading: ratingsLoading, error: ratingsError, rateCourse } = useCourseRatings()
   const [preview, setPreview] = React.useState<{ open: boolean; course: Course | null }>({ open: false, course: null })
   const [searchTerm, setSearchTerm] = React.useState('')
   const [category, setCategory] = React.useState('All')
   const getPct = (id: string) => courseProgress.find(c => c.course_id === id)?.progress ?? 0
   const totalCourses = courses.length
-  const completedCourses = courses.filter(c => getPct(c.id) >= 100).length
+  const completedCourses = courses.filter(c => {
+    const progress = courseProgress.find((entry) => entry.course_id === c.id)
+    return !!progress && (progress.completed || (progress.progress ?? 0) >= 100)
+  }).length
   const inProgressCourses = courses.filter(c => {
     const p = getPct(c.id); return p > 0 && p < 100
   }).length
-  const avgRating = (courses.reduce((sum, c) => sum + c.rating, 0) / Math.max(1, totalCourses)).toFixed(1)
+  const totalRatingSum = Object.values(ratings).reduce((sum, rating) => sum + rating.sum, 0)
+  const totalRatingCount = Object.values(ratings).reduce((count, rating) => count + rating.count, 0)
+  const avgRating = totalRatingCount > 0 ? (totalRatingSum / totalRatingCount).toFixed(1) : '—'
+  const statsLoading = progressLoading || coursesLoading || ratingsLoading
+  const statsError = progressError || ratingsError
   const categories = Array.from(new Set(courses.map(courseCategory))).sort()
   const normalizedSearch = searchTerm.trim().toLowerCase()
   const filtered = courses.filter(course => {
@@ -84,7 +96,7 @@ export default function Courses() {
             </p>
           </div>
           <div className="text-center">
-            <ProgressRing progress={(completedCourses / totalCourses) * 100} size={80} />
+            <ProgressRing progress={totalCourses ? (completedCourses / totalCourses) * 100 : 0} size={80} />
             <p className="text-xs text-muted-foreground mt-1">Course Progress</p>
           </div>
         </div>
@@ -94,25 +106,25 @@ export default function Courses() {
   <div className="grid md:grid-cols-4 gap-4 mb-8">
         <StatsCard
           title="Total Courses"
-          value={totalCourses}
+          value={coursesLoading ? '…' : totalCourses}
           icon={BookOpen}
           animate={true}
         />
         <StatsCard
           title="Completed"
-          value={completedCourses}
+          value={statsLoading ? '…' : statsError ? '—' : completedCourses}
           icon={CheckCircle}
           animate={true}
         />
         <StatsCard
           title="In Progress"
-          value={inProgressCourses}
+          value={statsLoading ? '…' : statsError ? '—' : inProgressCourses}
           icon={TrendingUp}
           animate={true}
         />
         <StatsCard
           title="Avg Rating"
-          value={avgRating}
+          value={ratingsLoading ? '…' : ratingsError ? '—' : avgRating}
           icon={Star}
           animate={true}
         />
@@ -169,8 +181,16 @@ export default function Courses() {
                   <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{course.duration}</span>
                     <span className="inline-flex items-center gap-1"><BookOpen className="h-3.5 w-3.5" />{course.lessons.length} lessons</span>
-                    <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5 fill-current text-amber-500" />{course.rating}</span>
                   </div>
+                  <CourseRatingControl
+                    courseId={course.id}
+                    title={course.title}
+                    summary={ratings[course.id]}
+                    myRating={myRatings[course.id]}
+                    canRate={Boolean(user && !isGuest)}
+                    onRate={rateCourse}
+                    compact
+                  />
                   <p className="text-xs text-muted-foreground">Instructor: {course.instructor}</p>
                 </CardHeader>
                 <CardContent className="space-y-4 px-5 pb-5 pt-0">
@@ -202,9 +222,16 @@ export default function Courses() {
               <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
                 <span className="inline-flex items-center"><Clock className="h-4 w-4 mr-1" /> {preview.course.duration}</span>
                 <span className="inline-flex items-center"><Users className="h-4 w-4 mr-1" /> {preview.course.students.toLocaleString()} students</span>
-                <span className="inline-flex items-center"><Star className="h-4 w-4 mr-1 fill-current text-yellow-500" /> {preview.course.rating}</span>
                 <Badge variant="outline">{preview.course.difficulty}</Badge>
               </div>
+              <CourseRatingControl
+                courseId={preview.course.id}
+                title={preview.course.title}
+                summary={ratings[preview.course.id]}
+                myRating={myRatings[preview.course.id]}
+                canRate={Boolean(user && !isGuest)}
+                onRate={rateCourse}
+              />
               <div>
                 <h4 className="text-sm font-medium mb-2">What you'll learn</h4>
                 <ul className="list-disc pl-5 space-y-1 text-sm text-muted-foreground">

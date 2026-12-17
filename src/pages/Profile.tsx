@@ -8,6 +8,7 @@ import React from 'react'
 import { useAuth } from "@/hooks/useAuth"
 import { useUserProgress } from "@/hooks/useUserProgress"
 import { useAchievements } from "@/hooks/useAchievements"
+import { useCertificates } from "@/hooks/useCertificates"
 import { Input } from "@/components/ui/input"
 import { supabase } from "@/integrations/supabase/client"
 import { useToast } from "@/hooks/use-toast"
@@ -15,7 +16,8 @@ import { useToast } from "@/hooks/use-toast"
 export default function Profile() {
   const { user, profile, fetchUserProfile, isGuest, loading: authLoading } = useAuth()
   const { courseProgress, gameScores, loading: progressLoading, error: progressError } = useUserProgress()
-  const { all: allAchievements, earnedIds, certCount, loading: achLoading, error: achError } = useAchievements()
+  const { all: allAchievements, earnedIds, loading: achLoading, error: achError } = useAchievements()
+  const { earned: earnedCertificates, loading: certificatesLoading, error: certificatesError } = useCertificates()
   const [editMode, setEditMode] = React.useState(false)
   const [displayName, setDisplayName] = React.useState(profile?.display_name ?? '')
   const [location, setLocation] = React.useState(profile?.location ?? '')
@@ -35,8 +37,10 @@ export default function Profile() {
     setFarmType(profile?.farm_type ?? '')
   }, [profile])
 
-  const coursesCompleted = courseProgress.filter(c => c.completed).length
-  const coursesInProgress = courseProgress.filter(c => !c.completed && (c.progress ?? 0) > 0).length
+  const coursesCompleted = courseProgress.filter(c => c.completed || (c.progress ?? 0) >= 100).length
+  const coursesInProgress = courseProgress.filter(c =>
+    !c.completed && (c.progress ?? 0) > 0 && (c.progress ?? 0) < 100
+  ).length
   const gamesPlayed = gameScores.reduce((acc, g) => acc + (g.times_played ?? 0), 0)
   const totalScore = gameScores.reduce((acc, g) => acc + (g.total_score ?? g.score ?? 0), 0)
   const level = Math.max(1, profile?.level ?? 1)
@@ -47,6 +51,7 @@ export default function Profile() {
   const experienceForNextLevel = nextLevelXP - levelStartXP
   const levelProgress = Math.min(100, (experienceInLevel / experienceForNextLevel) * 100)
   const earnedCount = earnedIds.size
+  const certificateCount = earnedCertificates.length
 
   const onSaveProfile = async () => {
     if (!user || isGuest) return
@@ -237,10 +242,10 @@ const recentActivity = React.useMemo(() => {
     });
   }
 
-  if (certCount > 0) {
+  if (certificateCount > 0) {
     items.push({
       type: 'certificate',
-      action: `Earned ${certCount} certificate${certCount > 1 ? 's' : ''}`,
+      action: `Earned ${certificateCount} certificate${certificateCount > 1 ? 's' : ''}`,
       time: 'Verified',
     });
   }
@@ -254,7 +259,7 @@ const recentActivity = React.useMemo(() => {
   }
 
   return items;
-}, [courseProgress, gameScores, certCount, earnedIds]);
+}, [courseProgress, gameScores, certificateCount, earnedIds]);
 
   if (!user && !isGuest) {
     return (
@@ -412,24 +417,28 @@ const recentActivity = React.useMemo(() => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {progressError && (
+                {(progressError || certificatesError) && (
                   <p role="alert" className="text-sm text-destructive">
-                    Gaming progress is unavailable right now.
+                    Learning progress is unavailable right now.
                   </p>
                 )}
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Courses Completed</span>
-                  <span className="font-semibold">{coursesCompleted}</span>
+                  <span className="font-semibold">
+                    {progressLoading ? '…' : progressError ? '—' : coursesCompleted}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">In Progress</span>
-                  <span className="font-semibold">{coursesInProgress}</span>
+                  <span className="font-semibold">
+                    {progressLoading ? '…' : progressError ? '—' : coursesInProgress}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-muted-foreground">Certificates</span>
                   <span className="font-semibold flex items-center">
                     <Award className="h-4 w-4 mr-1 text-primary" />
-                    {certCount}
+                    {certificatesLoading ? '…' : certificatesError ? '—' : certificateCount}
                   </span>
                 </div>
               </CardContent>

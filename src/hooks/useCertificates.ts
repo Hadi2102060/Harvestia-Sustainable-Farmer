@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/integrations/supabase/client'
 import { useAuth } from '@/hooks/useAuth'
-import { useUserProgress } from '@/hooks/useUserProgress'
 
 type CertificateRow = {
   id: string
@@ -16,14 +15,6 @@ type CertificateRow = {
   time_spent_hours: number | null
   is_verified: boolean
   metadata: Record<string, unknown> | null
-}
-
-type UserCertificateRow = {
-  id: string
-  user_id: string
-  certificate_id: string
-  issued_at: string
-  verification_code: string | null
 }
 
 type CourseRow = {
@@ -72,11 +63,9 @@ function hasEnv() {
 
 export function useCertificates() {
   const { user, isGuest } = useAuth()
-  const { courseProgress: userCourseProgress } = useUserProgress()
   const [courses, setCourses] = useState<CourseRow[]>([])
   const [progress, setProgress] = useState<ProgressRow[]>([])
   const [certs, setCerts] = useState<CertificateRow[]>([])
-  const [userCerts, setUserCerts] = useState<UserCertificateRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -84,53 +73,77 @@ export function useCertificates() {
     let canceled = false
     async function load() {
       if (!hasEnv()) {
+        setCourses([])
+        setProgress([])
+        setCerts([])
         setLoading(false)
         return
       }
+      setLoading(true)
       try {
-        // Load base data in parallel
-        const [{ data: courseData }, { data: certData }] = await Promise.all([
-          supabase.from('courses').select('id,title,description,instructor,duration,difficulty,rating,students_count,certificate,lessons_count'),
-          // Load user's certificates with new structure
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (supabase as any).from('certificates').select('id,user_id,course_id,certificate_name,certificate_number,issued_date,certificate_type,completion_percentage,total_score,time_spent_hours,is_verified,metadata'),
-        ])
+        const { data: courseData, error: coursesError } = await supabase
+          .from('courses')
+          .select('id,title,description,instructor,duration,difficulty,rating,students_count,certificate,lessons_count')
+        if (coursesError) throw coursesError
+
+        let progressData: ProgressRow[] = []
+        let issuedCertificates: CertificateRow[] = []
+        if (user && !isGuest) {
+          const [
+            { data: userProgress, error: progressQueryError },
+            { data: userCertificates, error: certificateQueryError },
+          ] = await Promise.all([
+            supabase.from('user_course_progress').select('course_id,progress,completed').eq('user_id', user.id),
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (supabase as any).from('user_certificates')
+              .select('id,user_id,certificate_id,issued_at,verification_code,certificates(id,course_id,title,metadata)')
+              .eq('user_id', user.id),
+          ])
+          if (progressQueryError) throw progressQueryError
+          if (certificateQueryError) throw certificateQueryError
+          progressData = (userProgress as ProgressRow[]) || []
+          issuedCertificates = (userCertificates ?? []).flatMap((row: {
+            id: string
+            user_id: string
+            certificate_id: string
+            issued_at: string
+            verification_code: string | null
+            certificates: { id: string; course_id: string; title: string; metadata: Record<string, unknown> | null } | Array<{ id: string; course_id: string; title: string; metadata: Record<string, unknown> | null }> | null
+          }) => {
+            const certificate = Array.isArray(row.certificates) ? row.certificates[0] : row.certificates
+            if (!certificate?.course_id) return []
+            return [{
+              id: row.certificate_id,
+              user_id: row.user_id,
+              course_id: certificate.course_id,
+              certificate_name: certificate.title,
+              certificate_number: row.verification_code ?? '',
+              issued_date: row.issued_at,
+              certificate_type: 'course',
+              completion_percentage: 100,
+              total_score: Number(certificate.metadata?.score ?? 100),
+              time_spent_hours: Number(certificate.metadata?.time_spent_hours ?? 0),
+              is_verified: true,
+              metadata: certificate.metadata,
+            }]
+          })
+        }
         if (!canceled) {
           setCourses(courseData || [])
-          setCerts((certData as CertificateRow[]) || [])
-        }
-        if (user && !isGuest) {
-          const [{ data: progData }] = await Promise.all([
-            supabase.from('user_course_progress').select('course_id,progress,completed').eq('user_id', user.id),
-          ])
-          if (!canceled) {
-            setProgress((progData as ProgressRow[]) || [])
-            // Filter certificates for current user
-            const userCertificates = (certData as CertificateRow[])?.filter(cert => cert.user_id === user.id) || []
-            setUserCerts(userCertificates.map(cert => ({
-              id: cert.id,
-              user_id: cert.user_id,
-              certificate_id: cert.id,
-              issued_at: cert.issued_date,
-              verification_code: cert.certificate_number
-            })))
-          }
-        } else {
-          if (!canceled) {
-            setProgress([])
-            setUserCerts([])
-          }
+          setProgress(progressData)
+          setCerts(issuedCertificates)
         }
         if (!canceled) setError(null)
-      } catch (e) {
-        if (!canceled) setError(e instanceof Error ? e.message : 'Failed to load certificates')
+      } catch (fetchError) {
+        console.error('Could not load certificate progress:', fetchError)
+        if (!canceled) setError('Certificate progress is temporarily unavailable.')
       } finally {
         if (!canceled) setLoading(false)
       }
     }
     load()
     return () => { canceled = true }
-  }, [user, isGuest, userCourseProgress])
+  }, [user, isGuest])
 
   const userEmail = user?.email || null
   // Prefer a display name if available from auth metadata; try multiple keys then prettify email local-part
@@ -169,7 +182,7 @@ export function useCertificates() {
       const cert = userCertsByCourse.get(c.id)
       
       // Consider earned if user has a certificate for this course OR course is completed
-      const earned = !!cert || (!!p && p.completed)
+      const earned = !!cert || (!!p && (p.completed || (p.progress ?? 0) >= 100))
       const status: UiCertificate['status'] = earned ? 'earned' : (p && (p.progress ?? 0) > 0 ? 'in-progress' : 'available')
       const issued = cert?.issued_date ?? null
       // Real PDF generator (on-demand) using jsPDF via dynamic import

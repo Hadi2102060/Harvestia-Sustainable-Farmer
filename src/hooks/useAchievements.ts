@@ -60,7 +60,7 @@ export const useAchievements = () => {
       const [
         { data: ach, error: achError },
         { data: uach, error: userAchievementError },
-        { data: ucert, error: certificateError },
+        { data: userCertificates, error: certificateError },
         { data: chapters, error: chapterError },
         { data: courses, error: courseError },
         { data: quizResults, error: quizError },
@@ -69,7 +69,7 @@ export const useAchievements = () => {
         supabase.from('achievements').select('id, name, description, icon, requirement_type, requirement_value'),
         supabase.from('user_achievements').select('id, achievement_id, earned_at').eq('user_id', user.id),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (supabase as any).from('certificates').select('id').eq('user_id', user.id),
+        (supabase as any).from('user_certificates').select('id').eq('user_id', user.id),
         supabase.from('story_chapters').select('id'),
         supabase.from('courses').select('id, title'),
         supabase.from('user_quiz_results').select('score, total_questions').eq('user_id', user.id),
@@ -80,7 +80,7 @@ export const useAchievements = () => {
       const dbAch = (ach as Achievement[]) || []
       setAll(dbAch.length > 0 ? dbAch : DEFAULT_ACHIEVEMENTS)
       setUserAch(uach || [])
-      setCertCount((ucert as unknown[] | null)?.length || 0)
+      setCertCount(userCertificates?.length || 0)
       setTotalChapters((chapters as unknown[] | null)?.length ?? null)
       setCourseTitles(Object.fromEntries((courses || []).map((course) => [course.id, course.title || ''])))
       setPerfectQuizCount((quizResults || []).filter((result) =>

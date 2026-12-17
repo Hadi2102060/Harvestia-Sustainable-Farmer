@@ -5,12 +5,14 @@ import { supabase } from '@/integrations/supabase/client'
 import { useCoursesCatalog } from '@/hooks/useCoursesCatalog'
 import { useUserProgress } from '@/hooks/useUserProgress'
 import { useAuth } from '@/hooks/useAuth'
+import { useCourseRatings } from '@/hooks/useCourseRatings'
+import { CourseRatingControl } from '@/components/CourseRatingControl'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
-import { ArrowLeft, Award, BookOpen, CheckCircle, Clock, Star, Users } from 'lucide-react'
+import { ArrowLeft, Award, BookOpen, CheckCircle, Clock, Users } from 'lucide-react'
 
 function useLessonChecklistKey(userId: string | null, courseId: string) {
   return `hsf:course:${userId ?? 'guest'}:${courseId}:lessons`
@@ -19,9 +21,10 @@ function useLessonChecklistKey(userId: string | null, courseId: string) {
 export default function CourseDetail() {
   const { courseId } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, isGuest } = useAuth()
   const { updateCourseProgress, courseProgress } = useUserProgress()
   const { courses } = useCoursesCatalog()
+  const { ratings, myRatings, rateCourse } = useCourseRatings()
   const course = useMemo<Course | undefined>(() => {
     const local = courseCatalog.find(c => c.id === courseId)
     if (local) return local
@@ -176,10 +179,17 @@ export default function CourseDetail() {
                 <div className="flex items-center"><Clock className="h-4 w-4 mr-1" /> {course.duration}</div>
                 <div className="flex items-center"><BookOpen className="h-4 w-4 mr-1" /> {course.lessons.length} lessons</div>
                 <div className="flex items-center"><Users className="h-4 w-4 mr-1" /> {course.students.toLocaleString()} students</div>
-                <div className="flex items-center"><Star className="h-4 w-4 mr-1 fill-current text-yellow-500" /> {course.rating}</div>
               </div>
             </div>
           </div>
+          <CourseRatingControl
+            courseId={course.id}
+            title={course.title}
+            summary={ratings[course.id]}
+            myRating={myRatings[course.id]}
+            canRate={Boolean(user && !isGuest)}
+            onRate={rateCourse}
+          />
         </CardHeader>
         <CardContent>
           <div className="mb-3 flex items-center justify-between">
