@@ -188,6 +188,7 @@ export default function Courses() {
                     summary={ratings[course.id]}
                     myRating={myRatings[course.id]}
                     canRate={Boolean(user && !isGuest)}
+                    unavailable={Boolean(ratingsError)}
                     onRate={rateCourse}
                     compact
                   />
@@ -230,6 +231,7 @@ export default function Courses() {
                 summary={ratings[preview.course.id]}
                 myRating={myRatings[preview.course.id]}
                 canRate={Boolean(user && !isGuest)}
+                unavailable={Boolean(ratingsError)}
                 onRate={rateCourse}
               />
               <div>

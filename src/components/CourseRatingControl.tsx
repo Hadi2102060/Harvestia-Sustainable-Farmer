@@ -10,6 +10,7 @@ interface CourseRatingControlProps {
   summary?: CourseRatingSummary
   myRating?: number
   canRate: boolean
+  unavailable?: boolean
   onRate: (courseId: string, rating: number) => Promise<CourseRatingResult>
   compact?: boolean
 }
@@ -20,6 +21,7 @@ export function CourseRatingControl({
   summary,
   myRating,
   canRate,
+  unavailable = false,
   onRate,
   compact = false,
 }: CourseRatingControlProps) {
@@ -41,11 +43,11 @@ export function CourseRatingControl({
       <div className="flex items-center gap-1.5">
         <Star className="h-4 w-4 fill-current text-amber-500" />
         <span className="font-medium">
-          {summary ? `${summary.average.toFixed(1)} / 5` : 'No ratings yet'}
+          {summary ? `${summary.average.toFixed(1)} / 5` : unavailable ? 'Rating unavailable' : 'No ratings yet'}
         </span>
         {summary && <span className="text-muted-foreground">({summary.count})</span>}
       </div>
-      {canRate && isPersistentCourseId(courseId) ? (
+      {canRate && !unavailable && isPersistentCourseId(courseId) ? (
         <div className="flex items-center gap-0.5" role="group" aria-label={`Rate ${title}`}>
           {[1, 2, 3, 4, 5].map((rating) => (
             <Button
@@ -66,8 +68,10 @@ export function CourseRatingControl({
           ))}
           {myRating !== undefined && <span className="ml-1 text-muted-foreground">Your rating: {myRating}/5</span>}
         </div>
+      ) : canRate && unavailable ? (
+        <p className="text-xs text-muted-foreground">Rating is temporarily unavailable.</p>
       ) : canRate ? (
-        <p className="text-xs text-muted-foreground">Ratings are unavailable for this course.</p>
+        <p className="text-xs text-muted-foreground">Rating is not available for this course yet.</p>
       ) : (
         <p className="text-xs text-muted-foreground">Sign in to rate this course.</p>
       )}

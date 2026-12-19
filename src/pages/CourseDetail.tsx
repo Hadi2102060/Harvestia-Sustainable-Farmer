@@ -24,7 +24,7 @@ export default function CourseDetail() {
   const { user, isGuest } = useAuth()
   const { updateCourseProgress, courseProgress } = useUserProgress()
   const { courses } = useCoursesCatalog()
-  const { ratings, myRatings, rateCourse } = useCourseRatings()
+  const { ratings, myRatings, error: ratingError, rateCourse } = useCourseRatings()
   const course = useMemo<Course | undefined>(() => {
     const local = courseCatalog.find(c => c.id === courseId)
     if (local) return local
@@ -188,6 +188,7 @@ export default function CourseDetail() {
             summary={ratings[course.id]}
             myRating={myRatings[course.id]}
             canRate={Boolean(user && !isGuest)}
+            unavailable={Boolean(ratingError)}
             onRate={rateCourse}
           />
         </CardHeader>

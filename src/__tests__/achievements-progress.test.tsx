@@ -43,18 +43,21 @@ describe('achievement progress', () => {
     const tableRows: Record<string, unknown[]> = {
       achievements: achievementRows,
       user_achievements: [],
-      certificates: [],
+      certificates: [{ id: 'legacy-certificate-id' }],
       story_chapters: [{ id: 'chapter-1' }],
       courses: [{ id: 'sustainable-course', title: 'Sustainable Agriculture' }],
       user_quiz_results: [{ score: 10, total_questions: 10 }],
       user_nasa_data_views: [{ user_id: 'farmer-1' }],
+    }
+    const tableErrors: Record<string, { code: string }> = {
+      user_certificates: { code: 'PGRST205' },
     }
     fromMock.mockImplementation((table: string) => {
       const builder = {
         select: vi.fn(() => builder),
         eq: vi.fn(() => builder),
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
-          Promise.resolve({ data: tableRows[table] ?? [], error: null }).then(resolve, reject),
+          Promise.resolve({ data: tableRows[table] ?? [], error: tableErrors[table] ?? null }).then(resolve, reject),
       }
       return builder
     })
@@ -65,6 +68,8 @@ describe('achievement progress', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
 
     expect(result.current.earnedIds).toEqual(new Set(achievementRows.map((achievement) => achievement.id)))
+    expect(result.current.certCount).toBe(1)
+    expect(fromMock).toHaveBeenCalledWith('certificates')
   })
 
   it('keeps the game achievement locked until five different games have scores', async () => {

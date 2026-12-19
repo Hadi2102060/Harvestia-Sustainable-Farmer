@@ -78,7 +78,7 @@ export function useCoursesCatalog(): UseCoursesCatalogResult {
     try {
       const { data, error } = await supabase
         .from('courses')
-        .select('id,title,description,instructor,duration,difficulty,rating,students_count,certificate,lessons_count,quick_facts,cover_image,track,tags')
+        .select('id,title,description,instructor,duration,difficulty,rating,students_count,certificate,lessons_count,quick_facts')
         .order('created_at', { ascending: true })
 
       if (error) throw error

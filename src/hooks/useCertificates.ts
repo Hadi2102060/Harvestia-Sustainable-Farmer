@@ -10,9 +10,9 @@ type CertificateRow = {
   certificate_number: string
   issued_date: string
   certificate_type: string
-  completion_percentage: number
-  total_score: number | null
-  time_spent_hours: number | null
+  completion_percentage?: number
+  total_score?: number | null
+  time_spent_hours?: number | null
   is_verified: boolean
   metadata: Record<string, unknown> | null
 }
@@ -91,18 +91,29 @@ export function useCertificates() {
         if (user && !isGuest) {
           const [
             { data: userProgress, error: progressQueryError },
-            { data: userCertificates, error: certificateQueryError },
+            normalizedCertificates,
           ] = await Promise.all([
             supabase.from('user_course_progress').select('course_id,progress,completed').eq('user_id', user.id),
+            // The normalized relation is not present in older Supabase projects.
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             (supabase as any).from('user_certificates')
               .select('id,user_id,certificate_id,issued_at,verification_code,certificates(id,course_id,title,metadata)')
               .eq('user_id', user.id),
           ])
           if (progressQueryError) throw progressQueryError
-          if (certificateQueryError) throw certificateQueryError
           progressData = (userProgress as ProgressRow[]) || []
-          issuedCertificates = (userCertificates ?? []).flatMap((row: {
+          if (normalizedCertificates.error?.code === 'PGRST205') {
+            // Legacy projects store each issued certificate directly on certificates.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const legacyCertificates = await (supabase as any).from('certificates')
+              .select('id,user_id,course_id,certificate_name,certificate_number,issued_date,certificate_type,is_verified,metadata')
+              .eq('user_id', user.id)
+            if (legacyCertificates.error) throw legacyCertificates.error
+            issuedCertificates = (legacyCertificates.data as CertificateRow[]) || []
+          } else if (normalizedCertificates.error) {
+            throw normalizedCertificates.error
+          } else {
+            issuedCertificates = (normalizedCertificates.data ?? []).flatMap((row: {
             id: string
             user_id: string
             certificate_id: string
@@ -127,6 +138,7 @@ export function useCertificates() {
               metadata: certificate.metadata,
             }]
           })
+          }
         }
         if (!canceled) {
           setCourses(courseData || [])
@@ -136,7 +148,12 @@ export function useCertificates() {
         if (!canceled) setError(null)
       } catch (fetchError) {
         console.error('Could not load certificate progress:', fetchError)
-        if (!canceled) setError('Certificate progress is temporarily unavailable.')
+        if (!canceled) {
+          setCourses([])
+          setProgress([])
+          setCerts([])
+          setError('Certificate progress is temporarily unavailable.')
+        }
       } finally {
         if (!canceled) setLoading(false)
       }

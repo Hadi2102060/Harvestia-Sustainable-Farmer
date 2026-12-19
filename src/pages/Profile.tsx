@@ -13,11 +13,18 @@ import { Input } from "@/components/ui/input"
 import { supabase } from "@/integrations/supabase/client"
 import { useToast } from "@/hooks/use-toast"
 
+const knownGameTitles: Record<string, string> = {
+  '00000000-0000-4000-8000-000000000001': 'Pest Detective',
+  '00000000-0000-4000-8000-000000000002': 'Weather Pattern Quiz',
+  '00000000-0000-4000-8000-000000000003': 'Sustainable Farm Builder',
+}
+
 export default function Profile() {
   const { user, profile, fetchUserProfile, isGuest, loading: authLoading } = useAuth()
   const { courseProgress, gameScores, loading: progressLoading, error: progressError } = useUserProgress()
   const { all: allAchievements, earnedIds, loading: achLoading, error: achError } = useAchievements()
-  const { earned: earnedCertificates, loading: certificatesLoading, error: certificatesError } = useCertificates()
+  const { all: certificateCourses, earned: earnedCertificates, loading: certificatesLoading, error: certificatesError } = useCertificates()
+  const [gameTitles, setGameTitles] = React.useState<Record<string, string>>({})
   const [editMode, setEditMode] = React.useState(false)
   const [displayName, setDisplayName] = React.useState(profile?.display_name ?? '')
   const [location, setLocation] = React.useState(profile?.location ?? '')
@@ -30,6 +37,22 @@ export default function Profile() {
   const [pwdLoading, setPwdLoading] = React.useState(false)
   const { toast } = useToast()
   const fileInputRef = React.useRef<HTMLInputElement | null>(null)
+
+  React.useEffect(() => {
+    let canceled = false
+    const loadGameTitles = async () => {
+      const { data, error } = await supabase.from('mini_games').select('id,title')
+      if (error) {
+        console.error('Could not load game titles for profile activity:', error)
+        return
+      }
+      if (!canceled) {
+        setGameTitles(Object.fromEntries((data ?? []).map((game) => [game.id, game.title])))
+      }
+    }
+    void loadGameTitles()
+    return () => { canceled = true }
+  }, [])
 
   React.useEffect(() => {
     setDisplayName(profile?.display_name ?? '')
@@ -223,21 +246,26 @@ export default function Profile() {
 
 const recentActivity = React.useMemo(() => {
   const items: Array<{ type: 'course' | 'game' | 'certificate' | 'quiz'; action: string; time: string }> = [];
+  const courseTitles = new Map(certificateCourses.map((course) => [course.courseId, course.title]))
 
-  for (const cp of courseProgress.slice(0, 3)) {
+  for (const cp of courseProgress.filter((course) => course.completed || (course.progress ?? 0) > 0).slice(0, 3)) {
+    const courseTitle = courseTitles.get(cp.course_id) || 'Course'
+    const completed = cp.completed || (cp.progress ?? 0) >= 100
     items.push({
       type: 'course',
-      action: cp.completed
-        ? `Completed course (${cp.course_id})`
-        : `Course in progress: ${cp.progress ?? 0}% (${cp.course_id})`,
+      action: completed
+        ? `Completed course: ${courseTitle}`
+        : `Course in progress: ${cp.progress ?? 0}% — ${courseTitle}`,
       time: cp.updated_at ? new Date(cp.updated_at).toLocaleDateString() : 'Recently',
     });
   }
 
   for (const gs of gameScores.slice(0, 3)) {
+    const gameTitle = gameTitles[gs.game_id] || knownGameTitles[gs.game_id] ||
+      (gs.game_id.includes('-') ? 'Mini-game' : gs.game_id.replace(/[-_]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()))
     items.push({
       type: 'game',
-      action: `High score ${gs.high_score ?? 0} in ${gs.game_id} (played ${gs.times_played ?? 1}x)`,
+      action: `High score ${gs.high_score ?? 0} in ${gameTitle} (played ${gs.times_played ?? 1}x)`,
       time: gs.updated_at ? new Date(gs.updated_at).toLocaleDateString() : 'Recently',
     });
   }
@@ -259,7 +287,7 @@ const recentActivity = React.useMemo(() => {
   }
 
   return items;
-}, [courseProgress, gameScores, certificateCount, earnedIds]);
+}, [courseProgress, gameScores, certificateCourses, gameTitles, certificateCount, earnedIds]);
 
   if (!user && !isGuest) {
     return (
@@ -417,9 +445,14 @@ const recentActivity = React.useMemo(() => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {(progressError || certificatesError) && (
+                {progressError && (
                   <p role="alert" className="text-sm text-destructive">
                     Learning progress is unavailable right now.
+                  </p>
+                )}
+                {certificatesError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Certificate progress is unavailable right now.
                   </p>
                 )}
                 <div className="flex items-center justify-between">

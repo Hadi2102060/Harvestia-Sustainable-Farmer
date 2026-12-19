@@ -60,7 +60,6 @@ export const useAchievements = () => {
       const [
         { data: ach, error: achError },
         { data: uach, error: userAchievementError },
-        { data: userCertificates, error: certificateError },
         { data: chapters, error: chapterError },
         { data: courses, error: courseError },
         { data: quizResults, error: quizError },
@@ -68,19 +67,24 @@ export const useAchievements = () => {
       ] = await Promise.all([
         supabase.from('achievements').select('id, name, description, icon, requirement_type, requirement_value'),
         supabase.from('user_achievements').select('id, achievement_id, earned_at').eq('user_id', user.id),
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (supabase as any).from('user_certificates').select('id').eq('user_id', user.id),
         supabase.from('story_chapters').select('id'),
         supabase.from('courses').select('id, title'),
         supabase.from('user_quiz_results').select('score, total_questions').eq('user_id', user.id),
         supabase.from('user_nasa_data_views').select('user_id').eq('user_id', user.id),
       ])
-      const queryError = achError || userAchievementError || certificateError || chapterError || courseError || quizError || dataViewError
+      // Older projects keep issued certificates directly in certificates.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      let certificateResult = await (supabase as any).from('user_certificates').select('id').eq('user_id', user.id)
+      if (certificateResult.error?.code === 'PGRST205') {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        certificateResult = await (supabase as any).from('certificates').select('id').eq('user_id', user.id)
+      }
+      const queryError = achError || userAchievementError || certificateResult.error || chapterError || courseError || quizError || dataViewError
       if (queryError) throw queryError
       const dbAch = (ach as Achievement[]) || []
       setAll(dbAch.length > 0 ? dbAch : DEFAULT_ACHIEVEMENTS)
       setUserAch(uach || [])
-      setCertCount(userCertificates?.length || 0)
+      setCertCount(certificateResult.data?.length || 0)
       setTotalChapters((chapters as unknown[] | null)?.length ?? null)
       setCourseTitles(Object.fromEntries((courses || []).map((course) => [course.id, course.title || ''])))
       setPerfectQuizCount((quizResults || []).filter((result) =>

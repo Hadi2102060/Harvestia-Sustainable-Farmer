@@ -21,8 +21,8 @@ import { useNavigate } from 'react-router-dom'
 
 export default function Certificates() {
   const navigate = useNavigate()
-  const { earned, inProgress, available, loading } = useCertificates()
-  const { loading: achLoading, all: allAchievements, earnedIds, userAch, certCount } = useAchievements()
+  const { earned, inProgress, available, loading, error: certificatesError } = useCertificates()
+  const { loading: achLoading, all: allAchievements, earnedIds, userAch, certCount, error: achievementsError } = useAchievements()
   const { courseProgress } = useUserProgress()
 
   const earnedAtById = new Map<string, string>()
@@ -113,39 +113,47 @@ export default function Certificates() {
             </p>
           </div>
           <div className="text-center">
-            <div className="text-3xl font-bold text-primary">{earned.length}</div>
+            <div className="text-3xl font-bold text-primary">
+              {loading ? '…' : certificatesError ? '—' : earned.length}
+            </div>
             <div className="text-sm text-muted-foreground">Certificates Earned</div>
           </div>
         </div>
       </div>
+
+      {(certificatesError || achievementsError) && (
+        <p role="status" className="mb-6 text-sm text-muted-foreground">
+          Some certificate or achievement data is temporarily unavailable.
+        </p>
+      )}
 
       {/* Statistics */}
       <div className="grid md:grid-cols-4 gap-4 mb-8">
         <Card className="text-center hover:shadow-lg transition-all duration-300 hover:scale-105">
           <CardContent className="p-4">
             <CheckCircle className="h-8 w-8 mx-auto mb-2 text-primary" />
-            <div className="text-2xl font-bold text-primary">{loading ? '-' : earned.length}</div>
+            <div className="text-2xl font-bold text-primary">{loading ? '…' : certificatesError ? '—' : earned.length}</div>
             <div className="text-sm text-muted-foreground">Completed</div>
           </CardContent>
         </Card>
         <Card className="text-center hover:shadow-lg transition-all duration-300 hover:scale-105">
           <CardContent className="p-4">
             <Clock className="h-8 w-8 mx-auto mb-2 text-accent" />
-            <div className="text-2xl font-bold text-accent">{loading ? '-' : inProgress.length}</div>
+            <div className="text-2xl font-bold text-accent">{loading ? '…' : certificatesError ? '—' : inProgress.length}</div>
             <div className="text-sm text-muted-foreground">In Progress</div>
           </CardContent>
         </Card>
         <Card className="text-center hover:shadow-lg transition-all duration-300 hover:scale-105">
           <CardContent className="p-4">
             <Star className="h-8 w-8 mx-auto mb-2 text-secondary" />
-            <div className="text-2xl font-bold text-secondary">{loading ? '-' : `${avgScore}%`}</div>
+            <div className="text-2xl font-bold text-secondary">{loading ? '…' : certificatesError ? '—' : `${avgScore}%`}</div>
             <div className="text-sm text-muted-foreground">Avg Score</div>
           </CardContent>
         </Card>
         <Card className="text-center hover:shadow-lg transition-all duration-300 hover:scale-105">
           <CardContent className="p-4">
             <Medal className="h-8 w-8 mx-auto mb-2 text-primary" />
-            <div className="text-2xl font-bold text-primary">{loading ? '-' : totalHours}</div>
+            <div className="text-2xl font-bold text-primary">{loading ? '…' : certificatesError ? '—' : totalHours}</div>
             <div className="text-sm text-muted-foreground">Hours Completed</div>
           </CardContent>
         </Card>
@@ -156,7 +164,7 @@ export default function Certificates() {
         <section>
           <h2 className="text-2xl font-semibold mb-6 flex items-center">
             <CheckCircle className="h-6 w-6 mr-2 text-primary" />
-            Earned Certificates ({earned.length})
+            Earned Certificates ({loading ? '…' : certificatesError ? '—' : earned.length})
           </h2>
           <div className="grid gap-6">
             {earned.map((cert) => (
